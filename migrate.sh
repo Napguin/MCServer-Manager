@@ -54,7 +54,7 @@ export_data() {
     --exclude='mcnetwork/dashboard/node_modules' --exclude='mcnetwork/build' \
     --exclude='mcnetwork/data/servers/*/logs' --exclude='mcnetwork/data/servers/*/cache' \
     "$(basename "$INSTALL_DIR")"
-  sha256sum "$file" > "$file.sha256"
+  (cd "$(dirname "$file")" && sha256sum "$(basename "$file")" > "$(basename "$file").sha256")
 
   echo
   green "Fertig: $file ($(du -h "$file" | cut -f1))"
