@@ -51,7 +51,7 @@ services:
       - ./build:/opt/mcnetwork/build:ro
     ports:
       # Nur lokal: von außen läuft das Dashboard über nginx mit HTTPS (oder per SSH-Tunnel)
-      - "127.0.0.1:${DASHBOARD_PORT:-8080}:8080"
+      - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8080}:8080"
     networks: [mcnetwork]
 
   # Gemeinsame Datenbank für LuckPerms (Rollen, Rechte, Prefixe)

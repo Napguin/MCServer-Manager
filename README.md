@@ -174,6 +174,21 @@ LuckPerms läuft automatisch auf dem Proxy und auf allen Servern. Alle teilen si
 - Fabric-Server bekommen LuckPerms auch. Prefixe im Chat zeigt dort aber erst eine Chat-Mod an, z. B. „Styled Chat“.
 - Mach dich zuerst selbst zum Owner: auf „Rechte“ → „Spieler“ deinen Namen suchen und die Rolle „Owner“ geben.
 
+## Umzug auf einen anderen Server (z. B. Proxmox zu Hause)
+
+`migrate.sh` nimmt alles mit: Welten, Plugins samt Configs, Rechte, Banns, MOTD, Lobby-Extras und die Passwörter.
+
+1. **Neue Maschine anlegen:** Debian 13 oder Ubuntu 24.04 als **VM** (nicht als LXC – Docker läuft in einer VM ohne Sonderrechte), mindestens 4 Kerne, 8 GB RAM, 64 GB Platte, feste IP im Heimnetz.
+2. **Alter Server:** `sudo bash migrate.sh export` – stoppt alles sauber und erzeugt `/root/mcnetwork-umzug-<datum>.tar.gz`.
+3. **Datei kopieren:** `scp /root/mcnetwork-umzug-*.tar.gz* root@NEUE-IP:/root/`
+4. **Neue Maschine:** `sudo bash migrate.sh import /root/mcnetwork-umzug-<datum>.tar.gz`, danach wie bei einer Neuinstallation `git clone … && sudo bash install.sh`.
+5. Lobby startet von selbst, die anderen Server im Dashboard starten.
+
+**Zu Hause zusätzlich:**
+- Im Router **TCP 25565** an die VM weiterleiten (für HTTPS fürs Dashboard auch 80 und 443).
+- Die öffentliche IP zu Hause ändert sich meist ab und zu: DNS-Eintrag per **DynDNS** aktuell halten (Router oder Dienst des Domain-Anbieters).
+- Dashboard nur im Heimnetz statt mit Domain: in `/opt/mcnetwork/.env` `DASHBOARD_DOMAIN=` leeren und `DASHBOARD_BIND=0.0.0.0` setzen, dann ist es unter `http://VM-IP:8080` erreichbar.
+
 ## Dashboard ohne Domain (SSH-Tunnel)
 
 Ohne Domain ist das Dashboard aus Sicherheitsgründen nur auf dem Server selbst erreichbar. Von deinem PC aus öffnest du einen Tunnel:
