@@ -1,0 +1,14 @@
+name: PlayerSwap
+version: '${version}'
+main: de.mcnetwork.swap.PlayerSwap
+api-version: '26.1'
+description: Als ein anderer Spieler dieser Welt spielen (Inventar, Position, XP, Fortschritte). Für archivierte Welten.
+commands:
+  alsspieler:
+    description: Als anderer Spieler spielen – /alsspieler <Name>, /alsspieler liste, /alsspieler zurück
+    aliases: [playas]
+    permission: playerswap.use
+permissions:
+  playerswap.use:
+    description: Darf als andere Spieler dieser Welt spielen.
+    default: op
