@@ -2,6 +2,8 @@
 
 🇬🇧 [English instructions](README.en.md)
 
+📖 **[Zum Wiki](https://github.com/Napguin/MCServer-Manager/wiki):** Schritt für Schritt mit SSH, Schlüsseln, Installation und Bedienung
+
 Bei der Installation wählst du eine von zwei Betriebsarten:
 
 | | **Einzelner Server** | **Netzwerk** |

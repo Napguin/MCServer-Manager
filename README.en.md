@@ -2,6 +2,8 @@
 
 🇩🇪 [Deutsche Anleitung](README.md)
 
+📖 **[Go to the wiki](https://github.com/Napguin/MCServer-Manager/wiki/EN-Home):** step by step with SSH, keys, installation and use
+
 During installation you choose the language (German or English) and one of two modes:
 
 | | **Single server** | **Network** |
