@@ -265,8 +265,9 @@ final class NetworkClient {
      * Kick/Bann/Mute über das Dashboard (gilt im ganzen Netzwerk).
      * Liefert null bei Erfolg, sonst eine Fehlermeldung.
      */
-    CompletableFuture<String> moderate(String action, String target, long durationSeconds, String reason, String by, boolean german) {
+    CompletableFuture<String> moderate(String action, String target, long durationSeconds, String reason, String by, boolean german, boolean temporaryOnly) {
         JsonObject body = new JsonObject();
+        body.addProperty("temporaryOnly", temporaryOnly); // Moderatoren mit network.tempban
         body.addProperty("lang", german ? "de" : "en"); // Sprache der Fehlermeldungen
         body.addProperty("action", action);
         body.addProperty("target", target);

@@ -324,7 +324,7 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
 
     void moderate(CommandSender sender, String action, String target, long seconds, String reason) {
         boolean de = Lang.german(sender);
-        client.moderate(action, target, seconds, reason, sender.getName(), de).thenAccept(error -> {
+        client.moderate(action, target, seconds, reason, sender.getName(), de, !sender.hasPermission("network.ban")).thenAccept(error -> {
             if (error != null) {
                 sender.sendMessage(MM.deserialize("<red>" + MM.escapeTags(error)));
                 return;
@@ -448,7 +448,8 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
             return names.filter(n -> n.toLowerCase(Locale.ROOT).startsWith(start)).toList();
         }
         if (args.length == 2 && (name.equals("ban") || name.equals("mute"))) {
-            return List.of("1h", "1d", "7d", "30d", "perm");
+            return name.equals("ban") && !sender.hasPermission("network.ban")
+                    ? List.of("1h", "1d", "7d", "30d") : List.of("1h", "1d", "7d", "30d", "perm");
         }
         return List.of();
     }

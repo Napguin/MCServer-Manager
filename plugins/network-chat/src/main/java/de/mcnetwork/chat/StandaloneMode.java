@@ -11,11 +11,15 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.util.CachedServerIcon;
 
 import javax.imageio.ImageIO;
@@ -54,7 +58,25 @@ final class StandaloneMode implements Listener {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getServer().getAsyncScheduler().runAtFixedRate(plugin, task -> sync(), 2, 3, TimeUnit.SECONDS);
         plugin.getServer().getAsyncScheduler().runAtFixedRate(plugin, task -> updateTab(), 3, 2, TimeUnit.SECONDS);
+        plugin.getServer().getCommandMap().register("network", new SpawnCommand());
         plugin.getLogger().info("Einzelserver-Modus: Banns, MOTD und Status laufen ohne Proxy.");
+    }
+
+    /** /spawn zum Weltspawn. Im Netzwerk gibt es dafür die Lobby, dort bleibt der Befehl frei. */
+    private final class SpawnCommand extends Command {
+        SpawnCommand() {
+            super("spawn", "Zurück zum Spawn.", "/spawn", List.of());
+            setPermission("network.spawn");
+        }
+
+        @Override
+        public boolean execute(CommandSender sender, String label, String[] args) {
+            if (!testPermission(sender) || !(sender instanceof Player player)) return true;
+            Location spawn = plugin.getServer().getWorlds().get(0).getSpawnLocation().toCenterLocation();
+            spawn.setY(spawn.getBlockY());
+            player.teleportAsync(spawn, PlayerTeleportEvent.TeleportCause.COMMAND);
+            return true;
+        }
     }
 
     private List<? extends Player> visiblePlayers() {

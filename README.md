@@ -187,15 +187,16 @@ Alle Texte im Spiel gibt es auf Deutsch und Englisch: Menüs, Items, Meldungen, 
 
 **Geschützte Server:** Beim Anlegen oder unter „Bearbeiten“ kannst du einen Server als „geschützt“ markieren. Dann darf ihn nur betreten, wer das Recht `network.server.<id>` hat (z. B. `network.server.survival`). Der Proxy prüft das bei jedem Wechsel, auch bei `/server` oder über das Admin-Menü. Im Kompass-Menü sehen Spieler ohne Recht den Server mit Schloss und „Kein Zugang“. Die Lobby ist immer offen.
 
-Die nötigen Rechte heißen `network.admin`, `network.vanish`, `network.vanish.see`, `network.kick`, `network.ban`, `network.mute` und `network.rank`. Admin und Owner haben automatisch alle (`*`).
+Die nötigen Rechte heißen `network.admin`, `network.vanish`, `network.vanish.see`, `network.kick`, `network.mute`, `network.tempban` (höchstens 30 Tage), `network.ban` (ohne Grenze, auch entbannen), `network.gamemode`, `network.inventory` und `network.rank`. Alle lassen sich auf der Seite „Rechte“ pro Rolle ein- und ausschalten. Admin und Owner haben automatisch alle (`*`).
 
 ## Rechte, Rollen und Prefixe (Seite „Rechte“)
 
 LuckPerms läuft automatisch auf dem Proxy und auf allen Servern. Alle teilen sich eine Datenbank (MariaDB), deshalb gilt jede Änderung im Dashboard sofort im ganzen Netzwerk. Ein Neustart ist nicht nötig.
 
 - **Rollen:** Name, Anzeigename, Prefix, Suffix und Gewicht festlegen und auswählen, von welchen Rollen sie erbt. Prefixe nutzen Minecraft-Farbcodes (`&c`, `&l`, `&#FF8800` …). Die Farbknöpfe und die Live-Vorschau helfen dabei.
-- **„Standard-Rollen anlegen“** erstellt Spieler → VIP → Moderator → Admin → Owner. Admin und Owner haben alle Rechte (`*`).
-- **Rechte** gibst du einer Rolle oder einem einzelnen Spieler:
+- **„Standard-Rollen anlegen“** erstellt Spieler → VIP → Moderator → Admin → Owner. Jede Rolle bekommt passende Rechte: Spieler z. B. `/home`, `/tpa` und `/msg`, Moderatoren `/admin`, Kicken, Muten, Bannen bis 30 Tage und Vanish. Admin und Owner haben alle Rechte (`*`).
+- **Schalter pro Rolle:** Unter „Bearbeiten“ schaltest du jede Funktion einzeln an oder aus. Das wirkt sofort. Geerbte Rechte sind markiert und lassen sich für eine Rolle trotzdem ausschalten. Bei Rollen, die es schon gab, holt „Empfohlene einschalten“ die passenden Rechte nach.
+- **Einzelne Rechte** (z. B. von anderen Plugins) gibst du einer Rolle oder einem einzelnen Spieler:
   - erlaubt oder verboten
   - auf allen Servern oder nur auf einem bestimmten
   - dauerhaft oder zeitlich begrenzt (z. B. VIP für 30 Tage)

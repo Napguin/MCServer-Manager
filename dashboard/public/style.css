@@ -196,6 +196,19 @@ legend { color: var(--muted); font-size: .9rem; padding: 0 6px; }
 .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .inline-form input, .inline-form select { width: auto; flex: 1 1 140px; margin: 0; }
 
+/* Rechte als Schalter */
+.feature-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.feature-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 16px; margin: 0 0 12px; }
+.feature { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 6px 0; color: var(--text); cursor: pointer; }
+.feature small { display: block; color: var(--muted); font-size: .8rem; }
+.feature input { appearance: none; flex: none; width: 36px; height: 20px; margin: 1px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); position: relative; cursor: pointer; transition: background .15s; }
+.feature input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.feature input:checked { background: var(--accent-2); border-color: var(--accent); }
+.feature input:checked::after { transform: translateX(16px); background: #fff; }
+.feature input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.feature input:disabled { opacity: .6; cursor: wait; }
+.perm-details summary { cursor: pointer; color: var(--muted); margin: 4px 0 10px; }
+
 /* Lobby-Seite */
 .lobby-form { display: grid; gap: 16px; margin-bottom: 16px; }
 .lobby-card { padding: 18px; display: grid; gap: 12px; }

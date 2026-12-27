@@ -502,8 +502,17 @@
     </form>
 
     <div id="role-perms" class="hidden">
-      <h2 class="subhead">Rechte dieser Rolle</h2>
-      <div class="perm-editor" id="role-perm-editor"></div>
+      <div class="feature-head">
+        <h2 class="subhead">Was darf diese Rolle?</h2>
+        <button class="btn small" type="button" id="role-recommended">Empfohlene einschalten</button>
+      </div>
+      <p class="muted small-text">Schalter wirken sofort, ohne Speichern. Rollen, die von dieser erben, übernehmen die Änderung – auch ein Ausschalten.</p>
+      <p id="role-feature-error" class="error"></p>
+      <div id="role-features"></div>
+      <details class="perm-details">
+        <summary>Einzelne Rechte (für Fortgeschrittene)</summary>
+        <div class="perm-editor" id="role-perm-editor"></div>
+      </details>
     </div>
   </dialog>
 

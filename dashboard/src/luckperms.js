@@ -1,5 +1,6 @@
 import express from 'express';
 import { UserError } from './files.js';
+import { RECOMMENDED, catalog, featureChange, featureStates } from './features.js';
 
 /**
  * Client für die offizielle LuckPerms-REST-API. Alle Server teilen sich dieselbe Datenbank,
@@ -36,7 +37,12 @@ export class LuckPerms {
       } catch { /* kein JSON */ }
       throw new UserError(`LuckPerms: ${message || `HTTP ${res.status}`}`, res.status >= 500 ? 502 : res.status);
     }
-    return text ? JSON.parse(text) : null;
+    // Beim Löschen antwortet LuckPerms nur mit "ok" statt mit JSON
+    try {
+      return text ? JSON.parse(text) : null;
+    } catch {
+      return null;
+    }
   }
 
   async pushUpdate(uuid) {
@@ -166,8 +172,9 @@ export async function mojangProfile(name) {
 /**
  * @param lp LuckPerms-Client
  * @param listServers liefert [{ id, name }] mit LuckPerms-tauglichen Server-Namen
+ * @param listRestricted liefert [{ id, name }] der geschützten Server
  */
-export function permissionsRouter(lp, listServers) {
+export function permissionsRouter(lp, listServers, listRestricted = () => []) {
   const router = express.Router();
 
   function checkServer(server) {
@@ -204,14 +211,52 @@ export function permissionsRouter(lp, listServers) {
 
   // ----- Rollen -----
 
-  async function loadGroups() {
+  /** Alle Rollen, wie LuckPerms sie liefert: Map Name → Rolle */
+  async function rawGroups() {
     const names = (await lp.req('GET', '/group')) ?? [];
     const groups = await Promise.all(names.map((n) => lp.req('GET', `/group/${encodeURIComponent(n)}`)));
-    return groups.filter(Boolean).map(groupView).sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name));
+    return new Map(groups.filter(Boolean).map((g) => [g.name, g]));
   }
 
   router.get('/groups', async (req, res) => {
-    res.json({ groups: await loadGroups() });
+    const raw = await rawGroups();
+    const features = catalog(listRestricted());
+    const groups = [...raw.values()]
+      .map((g) => ({ ...groupView(g), features: featureStates(g.name, raw, features), recommended: Object.hasOwn(RECOMMENDED, g.name) }))
+      .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name));
+    res.json({ groups, features });
+  });
+
+  async function setFeatures(name, ids, on) {
+    const features = catalog(listRestricted());
+    const raw = await rawGroups();
+    if (!raw.has(name)) throw new UserError('Rolle nicht gefunden', 404);
+    for (const id of ids) {
+      const feature = features.find((f) => f.id === id);
+      if (!feature) continue; // gibt es in dieser Betriebsart nicht
+      const { remove, add } = featureChange(name, feature, on, raw);
+      if (remove.length) await lp.req('DELETE', `/group/${name}/nodes`, remove.map(toNewNode));
+      if (add.length) await lp.req('PATCH', `/group/${name}/nodes`, add);
+    }
+  }
+
+  // Einen Schalter umlegen
+  router.put('/groups/:name/features/:id', async (req, res) => {
+    const name = checkGroupName(req.params.name);
+    if (typeof req.body?.on !== 'boolean') throw new UserError('Ungültiger Wert');
+    if (!catalog(listRestricted()).some((f) => f.id === req.params.id)) throw new UserError('Unbekanntes Recht', 404);
+    await setFeatures(name, [req.params.id], req.body.on);
+    await lp.pushUpdate();
+    res.json({ ok: true });
+  });
+
+  // Empfohlene Rechte einer Standard-Rolle einschalten (alles andere bleibt, wie es ist)
+  router.post('/groups/:name/recommended', async (req, res) => {
+    const name = checkGroupName(req.params.name);
+    if (!Object.hasOwn(RECOMMENDED, name)) throw new UserError('Für diese Rolle gibt es keine Empfehlung');
+    await setFeatures(name, RECOMMENDED[name], true);
+    await lp.pushUpdate();
+    res.json({ ok: true });
   });
 
   async function writeRoleMeta(name, body, existingNodes) {
@@ -285,8 +330,8 @@ export function permissionsRouter(lp, listServers) {
       { name: 'default', displayName: 'Spieler', prefix: '&7', weight: 0, parents: [] },
       { name: 'vip', displayName: 'VIP', prefix: '&6[VIP] &e', weight: 20, parents: ['default'] },
       { name: 'mod', displayName: 'Moderator', prefix: '&9[Mod] &b', weight: 50, parents: ['vip'] },
-      { name: 'admin', displayName: 'Admin', prefix: '&c[Admin] &f', weight: 90, parents: ['mod'], permissions: ['*'] },
-      { name: 'owner', displayName: 'Owner', prefix: '&4&l[Owner] &f', weight: 100, parents: ['admin'], permissions: ['*'] },
+      { name: 'admin', displayName: 'Admin', prefix: '&c[Admin] &f', weight: 90, parents: ['mod'] },
+      { name: 'owner', displayName: 'Owner', prefix: '&4&l[Owner] &f', weight: 100, parents: ['admin'] },
     ];
     const existing = new Set((await lp.req('GET', '/group')) ?? []);
     const created = [];
@@ -294,9 +339,7 @@ export function permissionsRouter(lp, listServers) {
       if (existing.has(preset.name) && preset.name !== 'default') continue;
       let group = existing.has(preset.name) ? await lp.req('GET', `/group/${preset.name}`) : await lp.req('POST', '/group', { name: preset.name });
       await writeRoleMeta(preset.name, preset, group?.nodes ?? []);
-      for (const perm of preset.permissions ?? []) {
-        await lp.req('POST', `/group/${preset.name}/nodes`, { key: perm, value: true, context: [] });
-      }
+      await setFeatures(preset.name, RECOMMENDED[preset.name], true);
       created.push(preset.name);
     }
     await lp.pushUpdate();

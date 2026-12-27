@@ -13,6 +13,7 @@ const DURATIONS = [
 
 let permsServers = [];
 let roles = [];
+let features = [];
 let editingRole = null;
 let currentPlayer = null;
 
@@ -113,7 +114,7 @@ document.querySelectorAll('[data-ptab]').forEach((tab) => tab.addEventListener('
 async function loadRoles() {
   const grid = $('#role-grid');
   try {
-    roles = (await api('GET', '/api/perms/groups')).groups;
+    ({ groups: roles, features } = await api('GET', '/api/perms/groups'));
   } catch (err) {
     grid.replaceChildren(el('div', { class: 'card empty' }, err.message));
     return;
@@ -128,7 +129,7 @@ async function loadRoles() {
       el('div', {}, mcSpan(`${role.prefix}${role.displayName || 'Spielername'}${role.suffix}`)),
       el('div', { class: 'chips' },
         ...role.parents.map((p) => el('span', { class: 'chip static' }, el('small', {}, 'erbt '), p)),
-        el('span', { class: 'chip static' }, `${role.permissions.length} Rechte`)),
+        el('span', { class: 'chip static' }, role.features.all.on ? 'Alle Rechte' : `${features.filter((f) => role.features[f.id].on).length} von ${features.length} Rechten an`)),
       el('div', { class: 'server-actions' },
         el('button', { class: 'btn small', onclick: () => openRole(role) }, 'Bearbeiten')),
     ));
@@ -136,7 +137,7 @@ async function loadRoles() {
 }
 
 $('#presets-btn').addEventListener('click', async () => {
-  if (!confirm('Rollen Spieler, VIP, Moderator, Admin und Owner anlegen?\nAdmin und Owner bekommen alle Rechte (*).')) return;
+  if (!confirm('Rollen Spieler, VIP, Moderator, Admin und Owner anlegen?\nJede Rolle bekommt passende Rechte, Admin und Owner alle. Du kannst danach alles einzeln umschalten.')) return;
   try {
     await api('POST', '/api/perms/presets');
   } catch (err) {
@@ -203,17 +204,75 @@ function openRole(role) {
     .map((r) => el('label', {},
       el('input', { type: 'checkbox', value: r.name, ...(role?.parents.includes(r.name) || (!role && r.name === 'default') ? { checked: '' } : {}) }),
       r.displayName || r.name)));
-  if (role) renderPermEditor($('#role-perm-editor'), role.permissions, {
+  $('#role-feature-error').textContent = '';
+  if (role) {
+    renderFeatures(role);
+    renderRolePermissions(role);
+  }
+  updateRolePreview();
+  roleDialog.showModal();
+}
+
+function renderRolePermissions(role) {
+  renderPermEditor($('#role-perm-editor'), role.permissions, {
     add: (body) => api('POST', `/api/perms/groups/${role.name}/permissions`, body),
     remove: (perm) => api('DELETE', `/api/perms/groups/${role.name}/permissions`, { node: perm.node }),
     reload: async () => {
       await loadRoles();
-      return roles.find((r) => r.name === role.name)?.permissions ?? [];
+      const updated = roles.find((r) => r.name === role.name);
+      if (updated && editingRole?.name === role.name) renderFeatures(updated);
+      return updated?.permissions ?? [];
     },
   });
-  updateRolePreview();
-  roleDialog.showModal();
 }
+
+/** Schalter für alle bekannten Rechte. Geerbtes ist an und nennt die Rolle, von der es kommt. */
+function renderFeatures(role) {
+  $('#role-recommended').classList.toggle('hidden', !role.recommended);
+  const groups = [...new Set(features.map((f) => f.group))];
+  $('#role-features').replaceChildren(...groups.map((group) => el('fieldset', { class: 'feature-group' },
+    el('legend', {}, group),
+    ...features.filter((f) => f.group === group).map((f) => {
+      const state = role.features[f.id];
+      const from = roles.find((r) => r.name === state.from);
+      const note = state.partial ? 'teilweise an' : state.from ? `geerbt von ${from?.displayName || state.from}` : '';
+      const input = el('input', { type: 'checkbox', role: 'switch', ...(state.on ? { checked: '' } : {}) });
+      input.addEventListener('change', () => {
+        if (f.danger && !confirm(`„${f.label}“ für ${role.displayName || role.name} ${input.checked ? 'einschalten' : 'ausschalten'}?`)) {
+          input.checked = !input.checked;
+          return;
+        }
+        changeFeatures(role, () => api('PUT', `/api/perms/groups/${role.name}/features/${f.id}`, { on: input.checked }));
+      });
+      return el('label', { class: 'feature', title: f.keys.join('\n') },
+        input,
+        el('span', {}, f.label, el('small', {}, [f.hint, note].filter(Boolean).join(' · '))));
+    }))));
+}
+
+async function changeFeatures(role, request) {
+  const error = $('#role-feature-error');
+  error.textContent = '';
+  // Nacheinander, damit sich schnelle Klicks nicht überholen
+  const controls = [...$('#role-features').querySelectorAll('input'), $('#role-recommended')];
+  controls.forEach((c) => { c.disabled = true; });
+  try {
+    await request();
+  } catch (err) {
+    error.textContent = err.message;
+  }
+  await loadRoles();
+  $('#role-recommended').disabled = false;
+  const updated = roles.find((r) => r.name === role.name);
+  if (!updated || editingRole?.name !== role.name) return;
+  renderFeatures(updated);
+  renderRolePermissions(updated);
+}
+
+$('#role-recommended').addEventListener('click', () => {
+  const role = editingRole;
+  if (role) changeFeatures(role, () => api('POST', `/api/perms/groups/${role.name}/recommended`));
+});
 
 $('#add-role-btn').addEventListener('click', () => openRole(null));
 

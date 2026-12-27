@@ -23,7 +23,7 @@ commands:
   ban:
     description: Spieler vom Netzwerk bannen.
     usage: /ban <spieler> [dauer z. B. 7d | perm] [grund]
-    permission: network.ban
+    permission: network.ban;network.tempban
   unban:
     description: Bann aufheben.
     usage: /unban <spieler>
@@ -49,6 +49,19 @@ permissions:
   network.kick:
     default: op
   network.ban:
+    description: Darf dauerhaft bannen und Banns aufheben.
+    default: op
+  network.tempban:
+    description: Darf bis zu 30 Tage bannen.
+    default: op
+  network.gamemode:
+    description: Darf im Admin-Menü den Spielmodus ändern.
+    default: op
+  network.inventory:
+    description: Darf im Admin-Menü Inventare ansehen und bearbeiten.
+    default: op
+  network.spawn:
+    description: Darf /spawn benutzen (nur Einzelserver).
     default: op
   network.mute:
     default: op

@@ -560,7 +560,7 @@ admin.post('/proxy/restart', async (req, res) => {
 app.use('/api/perms', requireAdmin, permissionsRouter(lp, () => [
   ...(STANDALONE ? [] : [{ id: 'proxy', name: 'Proxy (Velocity)' }]),
   ...store.servers.map((s) => ({ id: luckpermsServerName(s.id), name: s.name })),
-]));
+], () => store.servers.filter((s) => s.restricted)));
 
 app.use('/api', admin);
 

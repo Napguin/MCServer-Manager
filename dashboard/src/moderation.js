@@ -8,6 +8,8 @@ import { STANDALONE } from './mode.js';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PLACE = STANDALONE ? { de: 'Server', en: 'server' } : { de: 'Netzwerk', en: 'network' };
 const MAX_DURATION = 10 * 365 * 86400;
+/** Längster Bann mit dem Recht network.tempban */
+const MAX_TEMPBAN = 30 * 86400;
 
 /**
  * Netzwerkweite Banns, Mutes und Kicks. Gespeichert in moderation.json;
@@ -78,7 +80,7 @@ export class Moderation {
    * duration in Sekunden, 0 = dauerhaft.
    */
   /** lang = 'en' für englische Fehlermeldungen (Befehle von Spielern mit englischem Minecraft). */
-  async apply({ action, target, duration, reason, by, lang }) {
+  async apply({ action, target, duration, reason, by, lang, temporaryOnly }) {
     const t = (de, en) => (lang === 'en' ? en : de);
     const player = await this.resolve(target, t);
     const seconds = Math.min(Math.max(Number(duration) || 0, 0), MAX_DURATION);
@@ -91,6 +93,17 @@ export class Moderation {
       created: Date.now(),
       expires: seconds ? Date.now() + seconds * 1000 : null,
     };
+
+    // Moderatoren mit network.tempban: höchstens 30 Tage, und längere Banns nicht verkürzen
+    if (action === 'ban' && temporaryOnly) {
+      if (!seconds || seconds > MAX_TEMPBAN) {
+        throw new UserError(t('Du darfst höchstens 30 Tage bannen, z. B. /ban Name 7d Grund', 'You can ban for 30 days at most, e.g. /ban name 7d reason'), 403);
+      }
+      const current = this.activeBans().find((b) => b.uuid === player.uuid);
+      if (current && (!current.expires || current.expires > entry.expires)) {
+        throw new UserError(t(`${player.name} ist schon länger gebannt`, `${player.name} is already banned for longer`), 403);
+      }
+    }
 
     switch (action) {
       case 'kick':

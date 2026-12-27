@@ -115,7 +115,7 @@ final class AdminMenus {
                     else plugin.connect(p, target.server());
                 });
 
-        if (local != null) {
+        if (local != null && viewer.hasPermission("network.gamemode")) {
             menu.set(20, Menu.item(Material.GRASS_BLOCK, t(de, "<green>Spielmodus", "<green>Game mode"),
                     t(de, "<gray>Aktuell: <white>", "<gray>Current: <white>") + local.getGameMode().name().toLowerCase(),
                     t(de, "<yellow>Klicken zum Wechseln", "<yellow>Click to change")),
@@ -132,10 +132,13 @@ final class AdminMenus {
                         plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, task ->
                                 p.getScheduler().run(plugin, t2 -> openPlayer(p, target), null), 2L);
                     });
+        }
+        if (local != null && viewer.hasPermission("network.inventory")) {
             menu.set(21, Menu.item(Material.CHEST, t(de, "<gold>Inventar ansehen", "<gold>View inventory"),
                     t(de, "<gray>Inventar öffnen und bearbeiten", "<gray>Open and edit the inventory")),
                     p -> p.openInventory(local.getInventory()));
-        } else {
+        }
+        if (local == null && (viewer.hasPermission("network.gamemode") || viewer.hasPermission("network.inventory"))) {
             menu.set(20, Menu.item(Material.GRAY_DYE, t(de, "<dark_gray>Spielmodus / Inventar", "<dark_gray>Game mode / inventory"),
                     t(de, "<gray>Nur auf demselben Server möglich", "<gray>Only possible on the same server")), null);
         }
@@ -167,7 +170,7 @@ final class AdminMenus {
                         p -> openDuration(p, target, "mute"));
             }
         }
-        if (viewer.hasPermission("network.ban")) {
+        if (viewer.hasPermission("network.ban") || viewer.hasPermission("network.tempban")) {
             menu.set(25, Menu.item(Material.BARRIER, t(de, "<red>Bannen", "<red>Ban"),
                     plugin.standalone() ? t(de, "<gray>Vom Server aussperren", "<gray>Lock out of the server")
                             : t(de, "<gray>Vom ganzen Netzwerk aussperren", "<gray>Lock out of the whole network")),
@@ -190,6 +193,7 @@ final class AdminMenus {
                 : "<dark_gray>" + (ban ? "Ban " : "Mute ") + name + " – how long?");
         for (int i = 0; i < DURATIONS.size(); i++) {
             Duration d = DURATIONS.get(i);
+            if (ban && d.seconds() == 0 && !viewer.hasPermission("network.ban")) continue;
             menu.set(11 + i, Menu.item(d.icon(), "<white>" + (de ? d.de() : d.en())), p -> {
                 p.closeInventory();
                 plugin.moderate(p, action, target.name(), d.seconds(), ban
