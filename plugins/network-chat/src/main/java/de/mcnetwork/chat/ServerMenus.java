@@ -77,7 +77,7 @@ final class ServerMenus {
         menu.set(size - 6, Menu.item(maintenance ? Material.REDSTONE_BLOCK : Material.EMERALD_BLOCK,
                 maintenance ? t(de, "<red><bold>Wartungsmodus: AN", "<red><bold>Maintenance: ON")
                         : t(de, "<green><bold>Wartungsmodus: AUS", "<green><bold>Maintenance: OFF"),
-                t(de, "<gray>Im Wartungsmodus kommt nur das Team ins Netzwerk", "<gray>During maintenance only staff can join"),
+                t(de, "<gray>Im Wartungsmodus kommt nur das Team rein", "<gray>During maintenance only staff can join"),
                 "", t(de, "<yellow>Klicken zum Umschalten", "<yellow>Click to toggle")),
                 p -> confirm(p, maintenance
                                 ? t(de, "Wartungsmodus ausschalten?", "Turn maintenance off?")
@@ -105,17 +105,20 @@ final class ServerMenus {
         NetworkServer s = found.get();
         String name = MM.escapeTags(s.name());
         boolean lobby = s.id().equals("lobby");
+        boolean solo = plugin.standalone();
         Menu menu = new Menu(5, "<dark_gray>Admin · " + name);
         menu.set(4, icon(s, de), null);
 
         if (running(s)) {
             menu.set(19, Menu.item(Material.ORANGE_CONCRETE, t(de, "<gold>Neustarten", "<gold>Restart"),
-                    t(de, "<gray>Spieler landen kurz in der Lobby", "<gray>Players are sent to the lobby meanwhile")),
+                    solo ? t(de, "<gray>Alle Spieler werden kurz getrennt", "<gray>All players are disconnected for a moment")
+                            : t(de, "<gray>Spieler landen kurz in der Lobby", "<gray>Players are sent to the lobby meanwhile")),
                     p -> confirm(p, t(de, name + " neu starten?", "Restart " + name + "?"),
                             () -> run(p, plugin.client().serverAction(s.id(), "restart", p.getName(), de),
                                     t(de, "<gold>" + name + " wird neu gestartet …", "<gold>" + name + " is restarting …"), q -> openServer(q, id)),
                             q -> openServer(q, id)));
-            menu.set(20, Menu.item(Material.RED_CONCRETE, t(de, "<red>Stoppen", "<red>Stop"),
+            // Einzelserver: aus dem Spiel könnte ihn danach niemand wieder starten (das geht nur im Dashboard)
+            if (!solo) menu.set(20, Menu.item(Material.RED_CONCRETE, t(de, "<red>Stoppen", "<red>Stop"),
                     lobby ? t(de, "<red>Achtung: ohne Lobby kommt niemand rein!", "<red>Careful: without the lobby nobody can join!")
                             : t(de, "<gray>Spieler werden in die Lobby geschickt", "<gray>Players are sent to the lobby")),
                     p -> confirm(p, t(de, name + " stoppen?", "Stop " + name + "?"),
@@ -130,14 +133,14 @@ final class ServerMenus {
         }
 
         boolean here = s.id().equals(plugin.client().serverId());
-        menu.set(21, Menu.item(Material.ENDER_PEARL, t(de, "<aqua>Hinspringen", "<aqua>Go there"),
+        if (!solo) menu.set(21, Menu.item(Material.ENDER_PEARL, t(de, "<aqua>Hinspringen", "<aqua>Go there"),
                 here ? t(de, "<gray>Du bist schon hier", "<gray>You are already here") : t(de, "<gray>Auf diesen Server wechseln", "<gray>Switch to this server")),
                 here ? null : p -> {
                     p.closeInventory();
                     plugin.connect(p, s.id());
                 });
 
-        if (!lobby) {
+        if (!lobby && !solo) {
             menu.set(23, Menu.item(s.restricted() ? Material.IRON_BARS : Material.OAK_FENCE_GATE,
                     s.restricted() ? t(de, "<red>Geschützt: AN", "<red>Protected: ON") : t(de, "<green>Geschützt: AUS", "<green>Protected: OFF"),
                     t(de, "<gray>Betreten nur mit Recht", "<gray>Joining requires the permission"),

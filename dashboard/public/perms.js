@@ -82,6 +82,7 @@ function durationSelect(name = 'duration') {
 function updateServerPermSuggestions() {
   const list = $('#perm-suggestions');
   list.querySelectorAll('[data-server]').forEach((o) => o.remove());
+  if (standalone) return;
   for (const s of servers) {
     if (s.id === 'lobby') continue;
     list.append(el('option', { value: `network.server.${s.id}`, 'data-server': s.id },

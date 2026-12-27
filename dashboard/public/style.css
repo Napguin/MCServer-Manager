@@ -20,6 +20,8 @@ h1, h2 { margin: 0; font-weight: 650; }
 h1 { font-size: 1.25rem; }
 h2 { font-size: 1.1rem; }
 .hidden { display: none !important; }
+/* Einzelserver: alles ausblenden, was nur ein Netzwerk hat */
+body.standalone .network-only, body:not(.standalone) .standalone-only { display: none !important; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); min-height: 1.2em; margin: 4px 0 0; font-size: .9rem; }
 

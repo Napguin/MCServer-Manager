@@ -46,7 +46,7 @@ async function loadModeration() {
     $('#mod-error').textContent = err.message;
     return;
   }
-  $('#mod-count').textContent = data.proxyOnline ? `(${data.players.length})` : '(Proxy offline)';
+  $('#mod-count').textContent = data.proxyOnline ? `(${data.players.length})` : (standalone ? '(Server offline)' : '(Proxy offline)');
 
   const players = $('#mod-players');
   players.replaceChildren();

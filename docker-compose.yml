@@ -9,8 +9,11 @@ x-luckperms: &luckperms
   LUCKPERMS_MESSAGING_SERVICE: sql
 
 services:
-  # Der Proxy: einziger Minecraft-Port, der nach außen offen ist
+  # Der Proxy: einziger Minecraft-Port, der nach außen offen ist.
+  # Nur in der Betriebsart "Netzwerk" (COMPOSE_PROFILES in .env); beim Einzelserver
+  # öffnet das Dashboard Port 25565 direkt für den Minecraft-Server.
   velocity:
+    profiles: [network]
     image: itzg/mc-proxy:java25
     container_name: mc-velocity
     restart: unless-stopped

@@ -2,13 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { UserError } from './files.js';
+import { STANDALONE } from './mode.js';
 
 export const MOTD_DEFAULTS = {
   line1: '<gradient:gold:yellow><bold><network></bold></gradient>',
-  line2: '<gray>Lobby · Survival · und mehr',
+  line2: STANDALONE ? '<gray>Willkommen auf unserem Server!' : '<gray>Lobby · Survival · und mehr',
   // Hover über der Spielerzahl; leer = Liste der Spieler, die online sind
   hover: '',
-  // 0 = Wert aus velocity.toml
+  // 0 = Wert aus velocity.toml bzw. server.properties
   maxPlayers: 0,
   icon: '', // data:image/png;base64,... (64×64)
   maintenance: false,
@@ -16,7 +17,7 @@ export const MOTD_DEFAULTS = {
   maintenanceKick: 'Der Server ist gerade im Wartungsmodus. Bitte versuche es später noch einmal.\n\nThe server is under maintenance. Please try again later.',
 };
 
-/** MOTD, Server-Icon und Wartungsmodus – das Velocity-Plugin zeigt sie in der Serverliste an. */
+/** MOTD, Server-Icon und Wartungsmodus – das Velocity-Plugin (Einzelserver: network-chat) zeigt sie in der Serverliste an. */
 export class MotdSettings {
   constructor(file) {
     this.file = file;

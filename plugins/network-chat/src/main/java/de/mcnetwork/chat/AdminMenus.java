@@ -65,7 +65,7 @@ final class AdminMenus {
         if (players.isEmpty()) {
             menu.set(22, Menu.item(Material.BARRIER, t(de, "<red>Keine Spieler gefunden", "<red>No players found"),
                     t(de, "<gray>Die Liste kommt vom Dashboard –", "<gray>The list comes from the dashboard –"),
-                    t(de, "<gray>läuft der Proxy?", "<gray>is the proxy running?")), null);
+                    plugin.standalone() ? t(de, "<gray>läuft es?", "<gray>is it running?") : t(de, "<gray>läuft der Proxy?", "<gray>is the proxy running?")), null);
         }
         if (current > 0) menu.set(45, Menu.item(Material.ARROW, t(de, "<yellow>← Zurück", "<yellow>← Back")), p -> openPlayers(p, current - 1));
         menu.set(49, Menu.item(Material.CLOCK, t(de, "<aqua>Aktualisieren", "<aqua>Refresh"),
@@ -147,7 +147,8 @@ final class AdminMenus {
         }
         if (viewer.hasPermission("network.kick")) {
             menu.set(23, Menu.item(Material.IRON_DOOR, t(de, "<yellow>Kicken", "<yellow>Kick"),
-                    t(de, "<gray>Vom Netzwerk werfen", "<gray>Remove from the network")),
+                    plugin.standalone() ? t(de, "<gray>Vom Server werfen", "<gray>Remove from the server")
+                            : t(de, "<gray>Vom Netzwerk werfen", "<gray>Remove from the network")),
                     p -> {
                         p.closeInventory();
                         plugin.moderate(p, "kick", target.name(), 0, t(de, "Vom Team gekickt", "Kicked by staff"));
@@ -168,7 +169,8 @@ final class AdminMenus {
         }
         if (viewer.hasPermission("network.ban")) {
             menu.set(25, Menu.item(Material.BARRIER, t(de, "<red>Bannen", "<red>Ban"),
-                    t(de, "<gray>Vom ganzen Netzwerk aussperren", "<gray>Lock out of the whole network")),
+                    plugin.standalone() ? t(de, "<gray>Vom Server aussperren", "<gray>Lock out of the server")
+                            : t(de, "<gray>Vom ganzen Netzwerk aussperren", "<gray>Lock out of the whole network")),
                     p -> openDuration(p, target, "ban"));
         }
 

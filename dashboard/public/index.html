@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Netzwerk-Dashboard</title>
+  <title>Minecraft-Dashboard</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- Login -->
   <section id="login-view" class="login hidden">
     <form id="login-form" class="card login-card">
-      <h1>Netzwerk-Dashboard</h1>
+      <h1>Minecraft-Dashboard</h1>
       <p class="muted">Admin-Anmeldung</p>
       <input id="login-password" type="password" placeholder="Passwort" autocomplete="current-password" required autofocus>
       <button class="btn primary" type="submit">Anmelden</button>
@@ -21,12 +21,12 @@
   <!-- Dashboard -->
   <section id="app-view" class="hidden">
     <header class="topbar">
-      <h1>Netzwerk-Dashboard</h1>
+      <h1>Minecraft-Dashboard</h1>
       <nav class="nav">
         <button class="nav-btn active" data-page="servers">Server</button>
         <button class="nav-btn" data-page="players">Spieler</button>
-        <button class="nav-btn" data-page="lobby">Lobby &amp; Tab</button>
-        <button class="nav-btn" data-page="extras">Lobby-Extras</button>
+        <button class="nav-btn" data-page="lobby"><span class="network-only">Lobby &amp; Tab</span><span class="standalone-only">Name &amp; Tab</span></button>
+        <button class="nav-btn network-only" data-page="extras">Lobby-Extras</button>
         <button class="nav-btn" data-page="motd">MOTD</button>
         <button class="nav-btn" data-page="perms">Rechte</button>
       </nav>
@@ -35,8 +35,8 @@
         <span id="total-players" class="pill">0 Spieler</span>
       </div>
       <div class="actions">
-        <button class="btn" id="proxy-logs-btn">Proxy-Logs</button>
-        <button class="btn" id="proxy-restart-btn">Proxy neu starten</button>
+        <button class="btn network-only" id="proxy-logs-btn">Proxy-Logs</button>
+        <button class="btn network-only" id="proxy-restart-btn">Proxy neu starten</button>
         <button class="btn ghost" id="logout-btn">Abmelden</button>
       </div>
     </header>
@@ -81,14 +81,14 @@
         <h3>Verlauf</h3>
         <div id="mod-log" class="list"></div>
       </div>
-      <p class="muted small-text">Im Spiel: <code>/admin</code> öffnet das Admin-Menü, <code>/vanish</code> macht dich im ganzen Netzwerk unsichtbar,
-        <code>/ban</code>, <code>/mute</code>, <code>/kick</code> gelten ebenfalls netzwerkweit.</p>
+      <p class="muted small-text">Im Spiel: <code>/admin</code> öffnet das Admin-Menü, <code>/vanish</code> macht dich <span class="network-only">im ganzen Netzwerk </span><span class="standalone-only"></span>unsichtbar,
+        <code>/ban</code>, <code>/mute</code>, <code>/kick</code> <span class="network-only">gelten ebenfalls netzwerkweit</span><span class="standalone-only">erscheinen auch hier im Verlauf</span>.</p>
     </main>
 
     <main id="lobby-page" class="hidden">
       <form id="lobby-form" class="lobby-form">
         <div class="section-head">
-          <h2>Lobby-Einstellungen</h2>
+          <h2><span class="network-only">Lobby-Einstellungen</span><span class="standalone-only">Name &amp; Tab-Liste</span></h2>
           <div class="server-actions">
             <span id="lobby-status" class="muted"></span>
             <button class="btn primary" type="submit">Speichern</button>
@@ -105,10 +105,10 @@
 
         <div class="card lobby-card">
           <h3>Allgemein</h3>
-          <label>Name des Netzwerks <small class="muted">(überall als &lt;network&gt; verfügbar)</small>
+          <label>Name des <span class="network-only">Netzwerks</span><span class="standalone-only">Servers</span> <small class="muted">(überall als &lt;network&gt; verfügbar)</small>
             <input name="networkName" maxlength="100">
           </label>
-          <div class="checks toggles">
+          <div class="checks toggles network-only">
             <label><input type="checkbox" name="doubleJump"> Doppelsprung</label>
             <label><input type="checkbox" name="launchPads"> Launchpads</label>
             <label><input type="checkbox" name="playerHider"> Item „Spieler verstecken“</label>
@@ -117,7 +117,7 @@
           </div>
         </div>
 
-        <div class="card lobby-card">
+        <div class="card lobby-card network-only">
           <h3>Beim Betreten</h3>
           <div class="row">
             <label>Titel <input name="welcomeTitle"></label>
@@ -132,7 +132,7 @@
         </div>
 
         <div class="lobby-columns">
-          <div class="card lobby-card">
+          <div class="card lobby-card network-only">
             <h3>Scoreboard (rechts)</h3>
             <label>Überschrift <input name="scoreboardTitle"></label>
             <label>Zeilen <small class="muted">(eine pro Zeile, max. 15)</small>
@@ -140,18 +140,19 @@
             </label>
           </div>
           <div class="card lobby-card">
-            <h3>Tab-Liste (ganzes Netzwerk)</h3>
+            <h3>Tab-Liste <span class="network-only">(ganzes Netzwerk)</span></h3>
             <label>Kopfzeile <textarea name="tabHeader" rows="4"></textarea></label>
             <label>Fußzeile <textarea name="tabFooter" rows="4"></textarea></label>
-            <label>Eintrag für Spieler auf anderen Servern
+            <label class="network-only">Eintrag für Spieler auf anderen Servern
               <input name="tabEntry">
             </label>
-            <p class="muted small-text">Zusätzlich: <code>&lt;server&gt;</code> aktueller Server, <code>&lt;server_online&gt;</code> Spieler dort,
+            <p class="muted small-text standalone-only">Zusätzlich: <code>&lt;ping&gt;</code> = Ping des Spielers.</p>
+            <p class="muted small-text network-only">Zusätzlich: <code>&lt;server&gt;</code> aktueller Server, <code>&lt;server_online&gt;</code> Spieler dort,
               <code>&lt;servers_list&gt;</code> alle Server mit Spielerzahl, <code>&lt;ping&gt;</code>, beim Eintrag <code>&lt;player_display&gt;</code> = Prefix + Name.</p>
           </div>
         </div>
 
-        <div class="card lobby-card">
+        <div class="card lobby-card network-only">
           <h3>Chat</h3>
           <div class="checks toggles">
             <label><input type="checkbox" name="globalChat"> Netzwerk-Chat: Nachrichten erscheinen auf allen Servern (mit [Servername] davor)</label>
@@ -163,19 +164,19 @@
           <p class="muted">Texte nutzen <a href="https://docs.advntr.dev/minimessage/format.html" target="_blank" rel="noopener noreferrer">MiniMessage</a>:
             <code>&lt;red&gt;</code>, <code>&lt;gold&gt;&lt;bold&gt;</code>, <code>&lt;#ff8800&gt;</code>, <code>&lt;gradient:gold:red&gt;Text&lt;/gradient&gt;</code></p>
           <div class="chips">
-            <span class="chip static"><code>&lt;network&gt;</code>&nbsp;Netzwerk-Name</span>
+            <span class="chip static"><code>&lt;network&gt;</code>&nbsp;<span class="network-only">Netzwerk-Name</span><span class="standalone-only">Server-Name</span></span>
             <span class="chip static"><code>&lt;player&gt;</code>&nbsp;Spielername</span>
-            <span class="chip static"><code>&lt;rank&gt;</code>&nbsp;Rang (Prefix)</span>
-            <span class="chip static"><code>&lt;online&gt;</code>&nbsp;Spieler im Netzwerk</span>
-            <span class="chip static"><code>&lt;lobby_online&gt;</code>&nbsp;Spieler in der Lobby</span>
-            <span class="chip static"><code>&lt;servers&gt;</code>&nbsp;Server online</span>
+            <span class="chip static network-only"><code>&lt;rank&gt;</code>&nbsp;Rang (Prefix)</span>
+            <span class="chip static"><code>&lt;online&gt;</code>&nbsp;Spieler online</span>
+            <span class="chip static network-only"><code>&lt;lobby_online&gt;</code>&nbsp;Spieler in der Lobby</span>
+            <span class="chip static network-only"><code>&lt;servers&gt;</code>&nbsp;Server online</span>
           </div>
-          <p class="muted small-text">Änderungen erscheinen nach wenigen Sekunden im Spiel. Titel und Bossbar kennen nur &lt;network&gt; und &lt;player&gt; bzw. die Zahlen.</p>
+          <p class="muted small-text">Änderungen erscheinen nach wenigen Sekunden im Spiel. <span class="network-only">Titel und Bossbar kennen nur &lt;network&gt; und &lt;player&gt; bzw. die Zahlen.</span></p>
           <button class="btn small ghost" type="button" id="lobby-reset">Alle Texte auf Standard zurücksetzen</button>
         </div>
       </form>
 
-      <div class="card lobby-card">
+      <div class="card lobby-card network-only">
         <h3>Im Spiel</h3>
         <ul class="muted ingame">
           <li><code>/build</code> – Baumodus an/aus, um die Lobby umzubauen (Recht <code>lobby.build</code>)</li>
@@ -267,8 +268,8 @@
             <label>Maximale Spieler (Anzeige) <small class="muted">(0 = Standard)</small>
               <input name="maxPlayers" type="number" min="0" max="100000">
             </label>
-            <p class="muted small-text">Farben wie bei der Lobby: <code>&lt;gold&gt;</code>, <code>&lt;bold&gt;</code>, <code>&lt;#ff8800&gt;</code>,
-              <code>&lt;gradient:gold:red&gt;…&lt;/gradient&gt;</code>. <code>&lt;network&gt;</code> = Netzwerk-Name.</p>
+            <p class="muted small-text">Farben: <code>&lt;gold&gt;</code>, <code>&lt;bold&gt;</code>, <code>&lt;#ff8800&gt;</code>,
+              <code>&lt;gradient:gold:red&gt;…&lt;/gradient&gt;</code>. <code>&lt;network&gt;</code> = <span class="network-only">Netzwerk-Name</span><span class="standalone-only">Server-Name</span>.</p>
           </div>
 
           <div class="card lobby-card">
@@ -302,7 +303,7 @@
 
       <section data-ppanel="roles">
         <div class="section-head">
-          <p class="muted small-text">Rollen gelten auf allen Servern. Höheres Gewicht = wichtiger (Prefix und Tab-Sortierung).</p>
+          <p class="muted small-text"><span class="network-only">Rollen gelten auf allen Servern.</span> Höheres Gewicht = wichtiger (Prefix und Tab-Sortierung).</p>
           <div class="server-actions">
             <button class="btn" id="presets-btn">Standard-Rollen anlegen</button>
             <button class="btn primary" id="add-role-btn">+ Rolle</button>
@@ -327,10 +328,11 @@
     <main id="servers-page">
       <div class="section-head">
         <h2>Server</h2>
-        <button class="btn primary" id="add-btn">+ Server hinzufügen</button>
+        <button class="btn primary network-only" id="add-btn">+ Server hinzufügen</button>
       </div>
       <div id="server-grid" class="grid"></div>
-      <p class="muted hint">Neue Server werden automatisch heruntergeladen, eingerichtet und im Kompass-Menü der Lobby angezeigt. Der erste Start dauert 1–3 Minuten.</p>
+      <p class="muted hint standalone-only">Spieler verbinden sich direkt mit der IP oder Domain dieses Servers (Port 25565). Der erste Start dauert 1–3 Minuten.</p>
+      <p class="muted hint network-only">Neue Server werden automatisch heruntergeladen, eingerichtet und im Kompass-Menü der Lobby angezeigt. Der erste Start dauert 1–3 Minuten.</p>
     </main>
   </section>
 
@@ -344,10 +346,10 @@
       <label class="create-only">ID (intern, nicht änderbar)
         <input name="id" pattern="[a-z0-9][a-z0-9\-]{1,29}" placeholder="z. B. survival" required>
       </label>
-      <label>Beschreibung (erscheint im GUI)
+      <label class="network-only">Beschreibung (erscheint im GUI)
         <textarea name="description" rows="2" maxlength="300" placeholder="Vanilla Survival mit Freunden"></textarea>
       </label>
-      <div class="row">
+      <div class="row network-only">
         <label>Icon-Item
           <input name="icon" list="icon-list" placeholder="GRASS_BLOCK">
           <datalist id="icon-list"></datalist>
@@ -364,18 +366,19 @@
           <option value="FABRIC">Fabric – Mods</option>
         </select>
       </label>
-      <div class="row create-only">
-        <label>Minecraft-Version
+      <div class="row">
+        <label class="create-only">Minecraft-Version
           <input name="version" value="LATEST" placeholder="LATEST oder z. B. 26.3">
         </label>
         <label>RAM
           <select name="memory">
             <option>1G</option><option selected>2G</option><option>3G</option><option>4G</option><option>6G</option><option>8G</option>
           </select>
+          <small class="edit-only muted">gilt ab dem nächsten Neustart des Servers</small>
         </label>
       </div>
-      <label class="checkbox restrict-row"><input type="checkbox" name="restricted"> Geschützt – nur mit Recht <code id="restrict-perm">network.server.&lt;id&gt;</code> betretbar</label>
-      <label class="edit-only checkbox"><input type="checkbox" name="hidden"> Im GUI ausblenden</label>
+      <label class="checkbox restrict-row network-only"><input type="checkbox" name="restricted"> Geschützt – nur mit Recht <code id="restrict-perm">network.server.&lt;id&gt;</code> betretbar</label>
+      <label class="edit-only checkbox network-only"><input type="checkbox" name="hidden"> Im GUI ausblenden</label>
       <p id="server-error" class="error"></p>
       <div class="dialog-actions">
         <button class="btn ghost" type="button" data-close>Abbrechen</button>

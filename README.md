@@ -1,6 +1,23 @@
-# Minecraft-Netzwerk mit Dashboard
+# Minecraft-Server mit Dashboard
 
-Velocity-Proxy, Lobby mit Kompass-Serverauswahl und ein Web-Dashboard, in dem du per Klick neue Server erstellst.
+Bei der Installation wählst du eine von zwei Betriebsarten:
+
+| | **Einzelner Server** | **Netzwerk** |
+|---|---|---|
+| Gedacht für | eine kleine Community | mehrere Spielmodi auf einer Adresse |
+| Server | genau einer (Paper) | beliebig viele, per Klick im Dashboard |
+| Proxy | keiner | Velocity (der Nachfolger von BungeeCord) |
+| Lobby, Kompass, NPCs, Cosmetics … | nein | ja |
+| Dashboard, Konsole, Plugins, Dateien | ja | ja |
+| Rollen, Rechte, Prefixe (LuckPerms) | ja | ja |
+| Bannen, Muten, Kicken, Vanish, `/admin` | ja | ja, netzwerkweit |
+| MOTD, Server-Icon, Wartungsmodus | ja | ja |
+| EssentialsX (`/home`, `/tpa` …) | ja | ja, außer in der Lobby |
+| Arbeitsspeicher der Maschine | ab 4 GB | ab 4 GB, besser 8 GB |
+
+Die Betriebsart lässt sich später nicht umstellen. Eine **Domain ist in beiden Fällen optional**.
+
+## So ist das Netzwerk aufgebaut
 
 ```
 Spieler ──▶ Velocity (Port 25565) ──▶ Lobby  (Kompass → GUI)
@@ -12,13 +29,13 @@ Spieler ──▶ Velocity (Port 25565) ──▶ Lobby  (Kompass → GUI)
 Du ──▶ Dashboard (https://deine-domain) ── erstellt/startet Server als Docker-Container
 ```
 
-**Enthalten:** Velocity 4 (Proxy), Lobby-System mit Kompass-Menü, Dashboard (Server, Plugins von Modrinth, Dateien, Konsole, Rechte mit LuckPerms, Spieler/Moderation, Lobby & Tab, MOTD), netzwerkweite Tab-Liste, Netzwerk-Chat, Vanish, Admin-GUI, Server-Verwaltung im Spiel und alle Texte auf Deutsch und Englisch.
+**Im Netzwerk enthalten:** Velocity 4 (Proxy), Lobby-System mit Kompass-Menü, Dashboard (Server, Plugins von Modrinth, Dateien, Konsole, Rechte mit LuckPerms, Spieler/Moderation, Lobby & Tab, MOTD), netzwerkweite Tab-Liste, Netzwerk-Chat, Vanish, Admin-GUI, Server-Verwaltung im Spiel und alle Texte auf Deutsch und Englisch.
 
-## Installation auf einem neuen VPS
+## Installation auf einem neuen Server
 
 **Du brauchst:**
 - einen VPS mit **Ubuntu 22.04/24.04 oder Debian 12**, mindestens **4 GB RAM** (besser 8 GB) und root-Zugang
-- optional eine **(Sub-)Domain für das Dashboard**, z. B. `panel.deine-domain.de`, deren DNS-A-Eintrag schon auf die IP des Servers zeigt. Ohne Domain erreichst du das Dashboard per SSH-Tunnel.
+- optional eine **(Sub-)Domain für das Dashboard**, z. B. `panel.deine-domain.de`, deren DNS-A-Eintrag schon auf die IP des Servers zeigt. Ohne Domain erreichst du das Dashboard per SSH-Tunnel oder direkt über `http://IP:8080`.
 
 **1. Auf dem Server einloggen und installieren:**
 
@@ -33,21 +50,37 @@ apt update && apt install -y git && git clone https://github.com/Napguin/MCServe
 Ist das Repository privat, fragt `git clone` nach deinem GitHub-Namen und als Passwort nach einem **Personal Access Token** (GitHub → Settings → Developer settings → Personal access tokens, Recht „Contents: Read“).
 
 **2. Das Skript fragt nacheinander:**
-1. ob du die **Minecraft-EULA** akzeptierst
-2. nach dem **Admin-Passwort** fürs Dashboard (leer = zufällig erzeugt)
-3. nach der **Domain** fürs Dashboard (leer = nur per SSH-Tunnel)
-4. bei einer Domain: ob du den **Let's-Encrypt-Bedingungen** zustimmst, und optional nach einer E-Mail
+1. nach der **Betriebsart**: einzelner Server oder Netzwerk
+2. ob du die **Minecraft-EULA** akzeptierst
+3. nach dem **Admin-Passwort** fürs Dashboard (leer = zufällig erzeugt)
+4. beim einzelnen Server: nach **Name** und **Arbeitsspeicher**
+5. nach der **Domain** fürs Dashboard (leer = ohne Domain)
+6. ohne Domain: ob das Dashboard nur per **SSH-Tunnel** (sicher, empfohlen für Server im Internet) oder direkt über **http://IP:8080** erreichbar sein soll. Der direkte Weg ist unverschlüsselt und nur fürs Heimnetz gedacht.
+7. bei einer Domain: ob du den **Let's-Encrypt-Bedingungen** zustimmst, und optional nach einer E-Mail
 
 Danach installiert es Docker, baut die Plugins (beim ersten Mal ein paar Minuten), richtet bei einer Domain nginx mit HTTPS ein und startet alles. Am Ende stehen die Adressen da.
 
-**3. Erste Schritte im Dashboard:**
+Ohne Rückfragen, z. B. per Skript:
+
+```bash
+ACCEPT_EULA=yes MODE=standalone SERVER_NAME="Meine Community" SERVER_MEMORY=4G DASHBOARD_ACCESS=direct bash install.sh
+```
+
+**3. Erste Schritte im Dashboard (einzelner Server):**
+1. **Rechte** → „Standard-Rollen anlegen“, dann unter „Spieler“ deinen Minecraft-Namen suchen und dir die Rolle **Owner** geben.
+2. **MOTD** → Text und Server-Icon für die Serverliste, **Name & Tab** → Name und Tab-Liste.
+3. **Server** → „Plugins“ für weitere Plugins von Modrinth, „Bearbeiten“ für Name und Arbeitsspeicher.
+4. In Minecraft mit der IP (oder Domain) des Servers verbinden.
+5. Nur Freunde reinlassen? In der Konsole `whitelist on` und `whitelist add <Name>` eingeben.
+
+**3. Erste Schritte im Dashboard (Netzwerk):**
 1. **Rechte** → „Standard-Rollen anlegen“, dann unter „Spieler“ deinen Minecraft-Namen suchen und dir die Rolle **Owner** geben.
 2. **Lobby & Tab** → Netzwerk-Namen eintragen.
 3. **MOTD** → Text und Server-Icon für die Serverliste festlegen.
 4. **Server** → „+ Server hinzufügen“, z. B. Survival.
 5. In Minecraft mit der IP (oder Domain) des Servers verbinden.
 
-**Ports:** Nach außen nötig sind nur **25565** (Minecraft) und bei einer Domain **80/443** (Dashboard). Ist `ufw` aktiv, gibt das Skript diese Ports selbst frei. Das Dashboard (8080), die Datenbank und die Unterserver sind von außen nicht erreichbar.
+**Ports:** Nach außen nötig sind nur **25565** (Minecraft) und bei einer Domain **80/443** (Dashboard). Ist `ufw` aktiv, gibt das Skript diese Ports selbst frei. Die Datenbank und die Unterserver sind von außen nicht erreichbar, das Dashboard (8080) nur, wenn du den direkten Zugriff gewählt hast.
 
 Alles liegt danach in `/opt/mcnetwork`, die Welten in `/opt/mcnetwork/data/servers/<id>`, die Zugangsdaten in `/opt/mcnetwork/.env`.
 

@@ -3,6 +3,7 @@ import path from 'node:path';
 import Docker from 'dockerode';
 import YAML from 'yaml';
 import { ensurePlugin } from './modrinth.js';
+import { STANDALONE } from './mode.js';
 
 const IMAGE = 'itzg/minecraft-server:latest';
 export const MC_UID = 1000; // Benutzer, unter dem das itzg-Image Minecraft ausführt
@@ -47,6 +48,7 @@ export function luckpermsServerName(id) {
  * Erstellt, startet und stoppt die Minecraft-Server als Docker-Container.
  * Jeder Server bekommt einen Container "mc-<id>" im gemeinsamen Netzwerk,
  * damit Velocity ihn unter mc-<id>:25565 erreicht. Nach außen ist nur Velocity offen.
+ * Als Einzelserver (mode.js) gibt es kein Velocity, dann ist der Server selbst auf 25565 offen.
  */
 export class Minecraft {
   constructor({ dataDir, network, forwardingSecret, pluginDir, dashboardUrl, apiKey, dbPassword, store }) {
@@ -102,6 +104,7 @@ export class Minecraft {
     const type = server.type in SERVER_TYPES ? server.type : 'PAPER';
     await fs.mkdir(path.join(dir, serverType(server).contentDir), { recursive: true });
 
+    if (STANDALONE) await this.disableForwarding(dir);
     if (type === 'FABRIC') {
       // FabricProxy-Lite liest das Secret beim ersten Start aus dieser Datei
       const configFile = path.join(dir, 'config', 'FabricProxy-Lite.toml');
@@ -124,7 +127,10 @@ export class Minecraft {
       `TYPE=${type}`,
       `VERSION=${server.version || 'LATEST'}`,
       `MEMORY=${server.memory || '2G'}`,
-      'ONLINE_MODE=FALSE', // Login prüft Velocity, der Server vertraut der Weiterleitung
+      // Netzwerk: Login prüft Velocity, der Server vertraut der Weiterleitung.
+      // Einzelserver: der Server prüft den Login selbst bei Mojang.
+      `ONLINE_MODE=${STANDALONE ? 'TRUE' : 'FALSE'}`,
+      `SETUP_MODE=${STANDALONE ? 'standalone' : 'network'}`,
       `MOTD=${server.name}`,
       'ENABLE_RCON=TRUE',
       'TZ=Europe/Berlin',
@@ -174,13 +180,25 @@ export class Minecraft {
       Tty: true,
       OpenStdin: true,
       Labels: { 'mcnetwork.managed': 'true', 'mcnetwork.server': server.id },
+      ...(STANDALONE && { ExposedPorts: { '25565/tcp': {} } }),
       HostConfig: {
+        ...(STANDALONE && { PortBindings: { '25565/tcp': [{ HostPort: '25565' }] } }),
         Binds: [`${dir}:/data`],
         NetworkMode: this.network,
         RestartPolicy: { Name: 'unless-stopped' },
       },
     });
     await this.store.update(server.id, { containerRev: containerRev(server) });
+  }
+
+  /** Übernommener Serverordner aus einem Netzwerk: ohne Proxy darf die Weiterleitung nicht an sein. */
+  async disableForwarding(dir) {
+    const file = path.join(dir, 'config', 'paper-global.yml');
+    if (!(await exists(file))) return;
+    const doc = YAML.parseDocument(await fs.readFile(file, 'utf8'));
+    if (!doc.getIn(['proxies', 'velocity', 'enabled'])) return;
+    doc.setIn(['proxies', 'velocity', 'enabled'], false);
+    await fs.writeFile(file, doc.toString());
   }
 
   async start(server) {
@@ -284,8 +302,8 @@ export class Minecraft {
    */
   async provision(id) {
     if (this.provisioning.has(id)) return;
-    if (this.store.get(id)?.type === 'FABRIC') {
-      // Fabric ist schon beim Erstellen eingerichtet (FabricProxy-Lite)
+    if (STANDALONE || this.store.get(id)?.type === 'FABRIC') {
+      // Einzelserver brauchen keine Weiterleitung, Fabric ist schon beim Erstellen eingerichtet (FabricProxy-Lite)
       await this.store.update(id, { provisioned: true });
       return;
     }

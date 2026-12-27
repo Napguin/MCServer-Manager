@@ -3,13 +3,15 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { UserError } from './files.js';
 import { mojangProfile } from './luckperms.js';
+import { STANDALONE } from './mode.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PLACE = STANDALONE ? { de: 'Server', en: 'server' } : { de: 'Netzwerk', en: 'network' };
 const MAX_DURATION = 10 * 365 * 86400;
 
 /**
  * Netzwerkweite Banns, Mutes und Kicks. Gespeichert in moderation.json;
- * Velocity setzt Banns beim Login durch und führt Kicks aus,
+ * Velocity (Einzelserver: network-chat) setzt Banns beim Login durch und führt Kicks aus,
  * die Server-Plugins prüfen Mutes im Chat.
  */
 export class Moderation {
@@ -95,8 +97,8 @@ export class Moderation {
         if (!this.onlinePlayers().some((p) => p.uuid === player.uuid)) throw new UserError(t(`${player.name} ist nicht online`, `${player.name} is not online`));
         this.pendingKicks.push({
           uuid: player.uuid,
-          reason: `Du wurdest vom Netzwerk gekickt.\nGrund: ${entry.reason}`,
-          reason_en: `You were kicked from the network.\nReason: ${entry.reason}`,
+          reason: `Du wurdest vom ${PLACE.de} gekickt.\nGrund: ${entry.reason}`,
+          reason_en: `You were kicked from the ${PLACE.en}.\nReason: ${entry.reason}`,
         });
         break;
       case 'ban':
@@ -133,8 +135,8 @@ export class Moderation {
 export function banMessage(ban, lang = 'de') {
   if (lang === 'en') {
     const until = ban.expires ? `until ${new Date(ban.expires).toLocaleString('en-GB', { timeZone: 'Europe/Berlin' })}` : 'permanently';
-    return `You have been banned from the network ${until}.\nReason: ${ban.reason}`;
+    return `You have been banned from the ${PLACE.en} ${until}.\nReason: ${ban.reason}`;
   }
   const until = ban.expires ? `bis ${new Date(ban.expires).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}` : 'dauerhaft';
-  return `Du wurdest ${until} vom Netzwerk gebannt.\nGrund: ${ban.reason}`;
+  return `Du wurdest ${until} vom ${PLACE.de} gebannt.\nGrund: ${ban.reason}`;
 }

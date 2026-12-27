@@ -64,7 +64,7 @@ export_data() {
   echo "  scp $file $file.sha256 root@NEUER-SERVER:/root/"
   echo
   yellow "Alles ist gestoppt. Soll der alte Server doch weiterlaufen:"
-  yellow "  cd $INSTALL_DIR && docker compose start   (die Lobby startet dann von selbst, andere Server im Dashboard)"
+  yellow "  cd $INSTALL_DIR && docker compose start   (Lobby bzw. Einzelserver startet dann von selbst, andere Server im Dashboard)"
 }
 
 import_data() {
@@ -89,7 +89,8 @@ import_data() {
 
   # HTTPS gibt es hier erst, wenn install.sh das Zertifikat neu geholt hat
   sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=false/' "$INSTALL_DIR/.env"
-  chown -R 1000:1000 "$INSTALL_DIR/data/servers" "$INSTALL_DIR/data/velocity"
+  chown -R 1000:1000 "$INSTALL_DIR/data/servers"
+  if [[ -d "$INSTALL_DIR/data/velocity" ]]; then chown -R 1000:1000 "$INSTALL_DIR/data/velocity"; fi
 
   local domain
   domain="$(grep '^DASHBOARD_DOMAIN=' "$INSTALL_DIR/.env" | cut -d= -f2-)"
@@ -103,7 +104,7 @@ import_data() {
     echo "  – Nur im Heimnetz nutzen? Dann vorher: sed -i 's/^DASHBOARD_DOMAIN=.*/DASHBOARD_DOMAIN=/' $INSTALL_DIR/.env"
     echo "    und in $INSTALL_DIR/.env DASHBOARD_BIND=0.0.0.0 setzen (Dashboard dann unter http://IP:8080)."
   fi
-  echo "Die Lobby startet von selbst, alle anderen Server startest du danach im Dashboard."
+  echo "Die Lobby bzw. der Einzelserver startet von selbst, alle anderen Server startest du danach im Dashboard."
 }
 
 case "${1:-}" in

@@ -35,6 +35,13 @@ final class NetworkClient {
         }
     }
 
+    /** Bann, den im Einzelserver-Modus das Plugin selbst durchsetzt (sonst der Proxy). */
+    record Ban(long expires, String message, String messageEn) {
+        boolean active() {
+            return expires <= 0 || expires > System.currentTimeMillis();
+        }
+    }
+
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final Gson gson = new Gson();
     private final Logger logger;
@@ -48,6 +55,10 @@ final class NetworkClient {
     private volatile boolean globalChat = true;
     private volatile List<NetworkServer> servers = List.of();
     private volatile boolean maintenance;
+    private volatile Map<UUID, Ban> bans = Map.of();
+    private volatile JsonObject settings = new JsonObject();
+    private volatile String motdVersion = "";
+    private volatile boolean loaded;
     private boolean warned;
 
     NetworkClient(Logger logger, String url, String apiKey, String serverId) {
@@ -84,6 +95,30 @@ final class NetworkClient {
 
     boolean maintenance() {
         return maintenance;
+    }
+
+    Ban ban(UUID uuid) {
+        Ban ban = bans.get(uuid);
+        return ban != null && ban.active() ? ban : null;
+    }
+
+    /** Wurden die Daten seit dem Start schon einmal geladen? */
+    boolean loaded() {
+        return loaded;
+    }
+
+    String motdVersion() {
+        return motdVersion;
+    }
+
+    String networkName() {
+        return str(settings, "networkName", "Server");
+    }
+
+    /** Text aus dem Dashboard in der passenden Sprache (leeres Englisch = deutscher Text). */
+    String text(String key, boolean german) {
+        String en = german ? "" : str(settings, key + "_en", "");
+        return en.isBlank() ? str(settings, key, "") : en;
     }
 
     boolean configured() {
@@ -132,7 +167,20 @@ final class NetworkClient {
             if (body.has("lobby") && body.get("lobby").isJsonObject()) {
                 JsonElement chat = body.getAsJsonObject("lobby").get("globalChat");
                 globalChat = chat == null || chat.isJsonNull() || chat.getAsBoolean();
+                settings = body.getAsJsonObject("lobby");
             }
+            Map<UUID, Ban> newBans = new HashMap<>();
+            if (body.has("bans")) {
+                for (JsonElement e : body.getAsJsonArray("bans")) {
+                    JsonObject b = e.getAsJsonObject();
+                    long expires = b.get("expires").isJsonNull() ? 0 : b.get("expires").getAsLong();
+                    newBans.put(UUID.fromString(b.get("uuid").getAsString()),
+                            new Ban(expires, b.get("message").getAsString(), str(b, "message_en", b.get("message").getAsString())));
+                }
+            }
+            bans = Map.copyOf(newBans);
+            motdVersion = str(body, "motdVersion", "");
+            loaded = true;
             serverNames = Map.copyOf(names);
             players = List.copyOf(list);
             mutes = Map.copyOf(newMutes);
@@ -145,7 +193,26 @@ final class NetworkClient {
         }
     }
 
-    private static String str(JsonObject o, String key, String fallback) {
+    /** MOTD samt Icon laden. Blockiert – nur asynchron aufrufen. */
+    JsonObject fetchMotd() throws Exception {
+        return send(HttpRequest.newBuilder(URI.create(url + "/api/internal/motd")).GET());
+    }
+
+    /** Status melden; die Antwort enthält anstehende Kicks. Blockiert – nur asynchron aufrufen. */
+    JsonObject reportStatus(JsonObject status) throws Exception {
+        return send(HttpRequest.newBuilder(URI.create(url + "/api/internal/status"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(status))));
+    }
+
+    private JsonObject send(HttpRequest.Builder request) throws Exception {
+        HttpResponse<String> response = http.send(request.header("X-Api-Key", apiKey).timeout(Duration.ofSeconds(5)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
+        return gson.fromJson(response.body(), JsonObject.class);
+    }
+
+    static String str(JsonObject o, String key, String fallback) {
         JsonElement e = o.get(key);
         return e == null || e.isJsonNull() ? fallback : e.getAsString();
     }

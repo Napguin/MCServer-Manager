@@ -13,6 +13,7 @@ import { LobbySettings, LOBBY_DEFAULTS } from './lobby.js';
 import { Moderation, banMessage } from './moderation.js';
 import { MotdSettings, MOTD_DEFAULTS } from './motd.js';
 import { LobbyExtras } from './extras.js';
+import { STANDALONE, MODE, PRIMARY_ID } from './mode.js';
 
 const config = {
   port: Number(process.env.PORT || 8080),
@@ -57,7 +58,7 @@ const lobbySettings = new LobbySettings(path.join(config.dataDir, 'dashboard', '
 const motdSettings = new MotdSettings(path.join(config.dataDir, 'dashboard', 'motd.json'));
 const extras = new LobbyExtras(path.join(config.dataDir, 'dashboard', 'lobby-extras.json'));
 
-// Live-Status, den das Velocity-Plugin alle paar Sekunden meldet
+// Live-Status, den das Velocity-Plugin (Einzelserver: network-chat) alle paar Sekunden meldet
 let liveStatus = { servers: {}, players: [], totalPlayers: 0, updatedAt: 0 };
 const proxyOnline = () => Date.now() - liveStatus.updatedAt < 20_000;
 const onlinePlayers = () => (proxyOnline() ? liveStatus.players : []);
@@ -78,7 +79,7 @@ function sanitizePlayers(list) {
 }
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,29}$/;
-const RESERVED = new Set(['lobby', 'velocity', 'proxy', 'dashboard']);
+const RESERVED = new Set(['lobby', 'velocity', 'proxy', 'dashboard', 'mariadb', 'luckperms-api']);
 const MEMORY_PATTERN = /^\d{3,5}M$|^\d{1,2}G$/;
 const VERSION_PATTERN = /^(LATEST|SNAPSHOT|[0-9][0-9A-Za-z.\-]{0,30})$/;
 
@@ -278,7 +279,7 @@ app.post('/api/logout', (req, res) => {
   req.session.destroy(() => res.json({ ok: true }));
 });
 
-app.get('/api/me', (req, res) => res.json({ admin: !!req.session.admin }));
+app.get('/api/me', (req, res) => res.json({ admin: !!req.session.admin, mode: MODE }));
 
 function requireAdmin(req, res, next) {
   if (!req.session.admin) return res.status(401).json({ error: 'Nicht angemeldet.' });
@@ -292,6 +293,7 @@ admin.use(requireAdmin);
 
 admin.get('/overview', async (req, res) => {
   res.json({
+    mode: MODE,
     proxyOnline: proxyOnline(),
     totalPlayers: proxyOnline() ? liveStatus.totalPlayers : 0,
     servers: await allWithStatus(),
@@ -300,6 +302,7 @@ admin.get('/overview', async (req, res) => {
 });
 
 admin.post('/servers', async (req, res) => {
+  if (STANDALONE) throw new UserError('Diese Installation ist ein Einzelserver. Weitere Server gibt es nur als Netzwerk.');
   const body = req.body ?? {};
   const id = String(body.id ?? '').trim().toLowerCase();
   const name = String(body.name ?? '').trim();
@@ -346,6 +349,14 @@ admin.patch('/servers/:id', async (req, res) => {
     changes.name = name;
   }
   if (body.description !== undefined) changes.description = String(body.description).slice(0, 300);
+  if (body.memory !== undefined) {
+    const memory = String(body.memory).trim().toUpperCase();
+    if (!MEMORY_PATTERN.test(memory)) return res.status(400).json({ error: 'RAM z.B. 2G oder 1536M' });
+    if (memory !== server.memory) {
+      changes.memory = memory;
+      changes.containerRev = null; // Container beim nächsten Start mit dem neuen Wert neu erstellen
+    }
+  }
   if (body.icon !== undefined) changes.icon = sanitizeIcon(body.icon);
   if (body.slot !== undefined) changes.slot = clampSlot(body.slot);
   if (body.hidden !== undefined && server.id !== 'lobby') changes.hidden = !!body.hidden;
@@ -371,7 +382,7 @@ for (const action of ['start', 'stop', 'restart']) {
 admin.delete('/servers/:id', async (req, res) => {
   const server = store.get(req.params.id);
   if (!server) return res.status(404).json({ error: 'Server nicht gefunden' });
-  if (server.id === 'lobby') return res.status(400).json({ error: 'Die Lobby kann nicht gelöscht werden.' });
+  if (server.id === PRIMARY_ID) return res.status(400).json({ error: `${server.name} kann nicht gelöscht werden.` });
   try {
     await mc.remove(server.id, req.query.deleteFiles === '1');
     await store.remove(server.id);
@@ -547,7 +558,7 @@ admin.post('/proxy/restart', async (req, res) => {
 
 // Rechte-Verwaltung (LuckPerms). Server-Namen für Kontexte: Proxy + alle Minecraft-Server
 app.use('/api/perms', requireAdmin, permissionsRouter(lp, () => [
-  { id: 'proxy', name: 'Proxy (Velocity)' },
+  ...(STANDALONE ? [] : [{ id: 'proxy', name: 'Proxy (Velocity)' }]),
   ...store.servers.map((s) => ({ id: luckpermsServerName(s.id), name: s.name })),
 ]));
 
@@ -592,8 +603,23 @@ await moderation.load();
 await motdSettings.load();
 await extras.load();
 
-// Lobby beim ersten Start automatisch anlegen
-if (!store.get('lobby')) {
+// Lobby bzw. den einzelnen Server beim ersten Start automatisch anlegen
+if (STANDALONE && !store.get(PRIMARY_ID)) {
+  await store.add({
+    id: PRIMARY_ID,
+    name: (process.env.SERVER_NAME || 'Mein Server').slice(0, 40),
+    description: '',
+    icon: 'GRASS_BLOCK',
+    slot: -1,
+    type: ['PAPER', 'PURPUR'].includes(process.env.SERVER_TYPE) ? process.env.SERVER_TYPE : 'PAPER',
+    version: process.env.SERVER_VERSION || 'LATEST',
+    memory: MEMORY_PATTERN.test(process.env.SERVER_MEMORY || '') ? process.env.SERVER_MEMORY : '2G',
+    hidden: false,
+    provisioned: false,
+    createdAt: new Date().toISOString(),
+  });
+}
+if (!STANDALONE && !store.get('lobby')) {
   await store.add({
     id: 'lobby',
     name: 'Lobby',
@@ -610,12 +636,12 @@ if (!store.get('lobby')) {
 
 app.listen(config.port, () => console.log(`Dashboard läuft auf Port ${config.port}`));
 
-// Lobby starten, veraltete Container aktualisieren und nicht fertig eingerichtete Server weiter einrichten
+// Lobby bzw. Einzelserver starten, veraltete Container aktualisieren und nicht fertig eingerichtete Server weiter einrichten
 (async () => {
   for (const server of store.servers) {
     try {
       if (await mc.upgrade(server)) continue;
-      if (server.id === 'lobby') await mc.start(server);
+      if (server.id === PRIMARY_ID) await mc.start(server);
       else if (!server.provisioned && (await mc.state(server.id)) === 'running') mc.provision(server.id);
     } catch (err) {
       console.error(`Server ${server.id}:`, err.message);
@@ -624,7 +650,7 @@ app.listen(config.port, () => console.log(`Dashboard läuft auf Port ${config.po
 })();
 
 // LuckPerms auch auf dem Proxy installieren (für Proxy-Befehle und Rechte)
-(async () => {
+if (!STANDALONE) (async () => {
   try {
     const dir = path.join(config.dataDir, 'velocity', 'plugins');
     const installed = await modrinth.ensurePlugin(dir, modrinth.LUCKPERMS_PROJECT, ['velocity'], 'LuckPerms');

@@ -34,6 +34,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -50,6 +51,8 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
             .character('&').hexColors().build();
 
     private boolean luckPerms;
+    /** Einzelserver ohne Proxy (SETUP_MODE bei der Installation). */
+    private boolean standalone;
     private String chatFormat;
     private boolean tabList;
     private NetworkClient client;
@@ -63,6 +66,7 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
         tabList = getConfig().getBoolean("tab-list", true);
         client = new NetworkClient(getLogger(), env("DASHBOARD_URL", "http://dashboard:8080"),
                 env("DASHBOARD_API_KEY", ""), env("NETWORK_SERVER_ID", "server"));
+        standalone = env("SETUP_MODE", "network").equalsIgnoreCase("standalone");
         menus = new AdminMenus(this);
         serverMenus = new ServerMenus(this);
 
@@ -79,9 +83,13 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
             getLogger().warning("LuckPerms nicht gefunden – Prefixe und Vanish funktionieren nicht.");
         }
 
-        getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
-        getServer().getMessenger().registerOutgoingPluginChannel(this, CHAT_CHANNEL);
-        getServer().getMessenger().registerIncomingPluginChannel(this, CHAT_CHANNEL, this);
+        if (!standalone) {
+            getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
+            getServer().getMessenger().registerOutgoingPluginChannel(this, CHAT_CHANNEL);
+            getServer().getMessenger().registerIncomingPluginChannel(this, CHAT_CHANNEL, this);
+        } else if (client.configured()) {
+            new StandaloneMode(this).enable();
+        }
         getServer().getPluginManager().registerEvents(this, this);
 
         getServer().getAsyncScheduler().runAtFixedRate(this, task -> client.refresh(), 1, 3, TimeUnit.SECONDS);
@@ -135,6 +143,20 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
 
     boolean hasLuckPerms() {
         return luckPerms;
+    }
+
+    boolean standalone() {
+        return standalone;
+    }
+
+    /** Recht beim Login prüfen, bevor der Spieler online ist (nur asynchron aufrufen). */
+    boolean hasPermission(UUID uuid, String permission) {
+        if (getServer().getOfflinePlayer(uuid).isOp()) return true;
+        try {
+            return luckPerms && LuckPermsHook.hasPermission(uuid, permission);
+        } catch (Throwable e) {
+            return false;
+        }
     }
 
     // ---------- LuckPerms-Werte (sicher, auch ohne LuckPerms) ----------
@@ -195,7 +217,7 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
         event.renderer((source, displayName, message, viewer) -> formatted);
 
         // Netzwerk-Chat: über den Proxy an alle anderen Server
-        if (client.globalChat() && client.configured()) {
+        if (!standalone && client.globalChat() && client.configured()) {
             try {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 DataOutputStream out = new DataOutputStream(bytes);
@@ -364,7 +386,8 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
                 }
                 boolean now = !isVanished(player);
                 LuckPermsHook.setVanished(player.getUniqueId(), now).thenRun(() -> player.sendMessage(MM.deserialize(now
-                        ? Lang.t(player, "<light_purple>Du bist jetzt im ganzen Netzwerk unsichtbar.", "<light_purple>You are now vanished across the whole network.")
+                        ? Lang.t(player, "<light_purple>Du bist jetzt " + (standalone ? "" : "im ganzen Netzwerk ") + "unsichtbar.",
+                                "<light_purple>You are now vanished" + (standalone ? "." : " across the whole network."))
                         : Lang.t(player, "<green>Du bist wieder sichtbar.", "<green>You are visible again."))));
             }
             case "admin" -> {

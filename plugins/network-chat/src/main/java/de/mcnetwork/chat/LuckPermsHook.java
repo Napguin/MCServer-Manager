@@ -58,6 +58,12 @@ final class LuckPermsHook {
         return "true".equals(meta(player).getMetaValue("vanished"));
     }
 
+    /** Recht eines Spielers, der noch nicht online ist. Blockiert – nur asynchron aufrufen. */
+    static boolean hasPermission(UUID uuid, String permission) {
+        return api().getUserManager().loadUser(uuid).join().getCachedData().getPermissionData()
+                .checkPermission(permission).asBoolean();
+    }
+
     static void onRecalculate(Plugin plugin, Consumer<UUID> listener) {
         api().getEventBus().subscribe(plugin, UserDataRecalculateEvent.class, e -> listener.accept(e.getUser().getUniqueId()));
     }

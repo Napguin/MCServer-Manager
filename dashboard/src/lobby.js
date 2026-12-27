@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { UserError } from './files.js';
+import { STANDALONE } from './mode.js';
 
 // Gleiche Standardwerte wie im Lobby-Plugin (LobbySettings.defaults)
-export const LOBBY_DEFAULTS = {
+const NETWORK_DEFAULTS = {
   networkName: 'Mein Netzwerk',
   welcomeTitle: '<gold><bold>Willkommen!',
   welcomeSubtitle: '<gray>Wähle mit dem Kompass einen Server',
@@ -33,6 +34,18 @@ export const LOBBY_DEFAULTS = {
   tabEntry_en: '<player_display> <dark_gray>[<gray><server></gray>]',
   bossBar_en: '',
 };
+
+// Einzelserver: nur Name und Tab-Liste werden benutzt, ohne Server-Angaben
+export const LOBBY_DEFAULTS = STANDALONE
+  ? {
+    ...NETWORK_DEFAULTS,
+    networkName: process.env.SERVER_NAME || 'Mein Server',
+    tabHeader: '\n<gold><bold><network></bold></gold>\n<green><online></green> <gray>online\n',
+    tabFooter: '\n<gray>Ping: <white><ping> ms\n',
+    tabHeader_en: '\n<gold><bold><network></bold></gold>\n<green><online></green> <gray>online\n',
+    tabFooter_en: '\n<gray>Ping: <white><ping> ms\n',
+  }
+  : NETWORK_DEFAULTS;
 
 /** Texte, die es auf Deutsch und Englisch gibt (englisch: "<feld>_en"). */
 export const TRANSLATABLE = ['welcomeTitle', 'welcomeSubtitle', 'hologram', 'scoreboardTitle', 'scoreboardLines', 'tabHeader', 'tabFooter', 'tabEntry', 'bossBar'];
@@ -76,7 +89,7 @@ export class LobbySettings {
     if (next.scoreboardLines.split('\n').length > 15 || next.scoreboardLines_en.split('\n').length > 15) {
       throw new UserError('Scoreboard: höchstens 15 Zeilen');
     }
-    if (!next.networkName.trim()) throw new UserError('Bitte einen Netzwerk-Namen angeben');
+    if (!next.networkName.trim()) throw new UserError('Bitte einen Namen angeben');
 
     await fs.mkdir(path.dirname(this.file), { recursive: true });
     await fs.writeFile(`${this.file}.tmp`, JSON.stringify(next, null, 2));

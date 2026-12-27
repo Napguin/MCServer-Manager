@@ -20,6 +20,7 @@ const STATUS_TEXT = {
 };
 
 let servers = [];
+let standalone = false; // Einzelserver statt Netzwerk (kommt vom Dashboard)
 let editingId = null;
 let consoleTarget = null; // { id } oder { proxy: true }
 let consoleTimer = null;
@@ -82,8 +83,9 @@ async function refresh() {
     const data = await api('GET', '/api/overview');
     servers = data.servers;
     const proxy = $('#proxy-status');
+    const what = standalone ? 'Server' : 'Proxy';
     proxy.className = `pill ${data.proxyOnline ? 'online' : 'offline'}`;
-    proxy.textContent = data.proxyOnline ? 'Proxy online' : 'Proxy offline';
+    proxy.textContent = data.proxyOnline ? `${what} online` : `${what} offline`;
     $('#total-players').textContent = `${data.totalPlayers} Spieler online`;
     renderServers();
   } catch {
@@ -112,6 +114,7 @@ function renderServers() {
   for (const s of servers) {
     const running = ['online', 'starting', 'setup'].includes(s.status);
     const isLobby = s.id === 'lobby';
+    const isPrimary = isLobby || standalone;
 
     const meta = el('div', { class: 'server-meta' },
       el('span', { class: `pill ${s.status}` }, STATUS_TEXT[s.status] || s.status),
@@ -119,6 +122,7 @@ function renderServers() {
       el('span', { class: 'pill plain' }, `${s.typeLabel} ${s.version}`),
       el('span', { class: 'pill plain' }, `${s.memory} RAM`),
       isLobby ? el('span', { class: 'pill plain' }, 'Lobby') : null,
+      s.containerRev === null ? el('span', { class: 'pill starting' }, 'Neustart nötig') : null,
       s.hidden && !isLobby ? el('span', { class: 'pill plain' }, 'ausgeblendet') : null,
       s.restricted ? el('span', { class: 'pill plain', title: `Recht: network.server.${s.id}` }, '🔒 geschützt') : null,
     );
@@ -132,7 +136,7 @@ function renderServers() {
       el('button', { class: 'btn small', onclick: () => openPlugins(s) }, s.contentLabel),
       el('button', { class: 'btn small', onclick: () => openFiles(s) }, 'Dateien'),
       el('button', { class: 'btn small', onclick: () => openEdit(s) }, 'Bearbeiten'),
-      isLobby ? null : el('button', { class: 'btn small danger', onclick: () => removeServer(s) }, 'Löschen'),
+      isPrimary ? null : el('button', { class: 'btn small danger', onclick: () => removeServer(s) }, 'Löschen'),
     );
 
     grid.append(el('article', { class: 'card server' },
@@ -140,7 +144,7 @@ function renderServers() {
         el('div', { class: 'server-icon', title: s.icon }, s.icon.slice(0, 2)),
         el('div', { class: 'server-title' },
           el('strong', {}, s.name),
-          el('small', {}, `${s.id} · ${s.icon}${s.slot >= 0 ? ` · Slot ${s.slot}` : ''}`)),
+          standalone ? null : el('small', {}, `${s.id} · ${s.icon}${s.slot >= 0 ? ` · Slot ${s.slot}` : ''}`)),
       ),
       s.description ? el('p', { class: 'server-desc' }, s.description) : null,
       meta,
@@ -215,6 +219,9 @@ function openEdit(s) {
   $('#server-dialog-title').textContent = `${s.name} bearbeiten`;
   $('#server-error').textContent = '';
   form.elements.name.value = s.name;
+  const memory = form.elements.memory;
+  if (![...memory.options].some((o) => o.value === s.memory)) memory.append(new Option(s.memory, s.memory));
+  memory.value = s.memory;
   form.elements.description.value = s.description || '';
   form.elements.icon.value = s.icon;
   form.elements.slot.value = s.slot >= 0 ? s.slot : '';
@@ -240,6 +247,7 @@ form.addEventListener('submit', async (e) => {
   try {
     if (editingId) {
       body.hidden = f.hidden.checked;
+      body.memory = f.memory.value;
       await api('PATCH', `/api/servers/${editingId}`, body);
     } else {
       Object.assign(body, {
@@ -624,5 +632,9 @@ document.querySelectorAll('.nav-btn[data-page]').forEach((btn) => btn.addEventLi
 // ---------- Start ----------
 
 api('GET', '/api/me')
-  .then((me) => (me.admin ? showApp() : showLogin()))
+  .then((me) => {
+    standalone = me.mode === 'standalone';
+    document.body.classList.toggle('standalone', standalone);
+    if (me.admin) showApp(); else showLogin();
+  })
   .catch(showLogin);
