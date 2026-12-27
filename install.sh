@@ -2,10 +2,11 @@
 # Installiert bzw. aktualisiert Minecraft mit Web-Dashboard, wahlweise als
 #   network    – Netzwerk: Velocity-Proxy (BungeeCord-Nachfolger) + Lobby + beliebig viele Server
 #   standalone – ein einzelner Server für eine kleine Community, ohne Proxy und Lobby
+# Fragt zuerst nach der Sprache / asks for the language first (Deutsch, English).
 # Kann jederzeit erneut ausgeführt werden: vorhandene Passwörter, Einstellungen und Welten bleiben erhalten.
 #
 # Ohne Rückfragen (z. B. per Skript):
-#   ACCEPT_EULA=yes [MODE=standalone SERVER_NAME="Mein Server" SERVER_MEMORY=4G]
+#   ACCEPT_EULA=yes [SETUP_LANG=de|en] [MODE=standalone SERVER_NAME="Mein Server" SERVER_MEMORY=4G]
 #   [DOMAIN=panel.example.de ACCEPT_LE=yes LE_EMAIL=du@example.de | DASHBOARD_ACCESS=direct] sudo -E bash install.sh
 set -euo pipefail
 
@@ -18,8 +19,35 @@ yellow() { printf '\033[33m%s\033[0m\n' "$*"; }
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 yes_answer() { [[ "${1,,}" =~ ^(ja|j|yes|y)$ ]]; }
 
+# ---------- Sprache ----------
+# L "Deutsch" "English" gibt den Text in der gewählten Sprache aus
+SETUP_LANG="${SETUP_LANG:-}"
+SETUP_LANG="${SETUP_LANG,,}"
+if [[ -n "$SETUP_LANG" && "$SETUP_LANG" != de && "$SETUP_LANG" != en ]]; then
+  red "SETUP_LANG: de / en"
+  exit 1
+fi
+LANG_GIVEN="$SETUP_LANG"
+if [[ -z "$SETUP_LANG" && -r "$INSTALL_DIR/.env" ]]; then
+  SETUP_LANG="$(grep '^SETUP_LANG=' "$INSTALL_DIR/.env" | tail -1 | cut -d= -f2 || true)"
+elif [[ -z "$SETUP_LANG" && $EUID -eq 0 && -t 0 ]]; then
+  echo
+  echo "Sprache / Language"
+  echo "  1) Deutsch"
+  echo "  2) English"
+  while [[ -z "$SETUP_LANG" ]]; do
+    read -rp "Auswahl / Choice (1/2): " choice
+    case "$choice" in
+      1) SETUP_LANG=de ;;
+      2) SETUP_LANG=en ;;
+    esac
+  done
+fi
+SETUP_LANG="${SETUP_LANG:-de}"
+L() { if [[ "$SETUP_LANG" == en ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+
 if [[ $EUID -ne 0 ]]; then
-  red "Bitte als root ausführen:  sudo bash install.sh"
+  red "Bitte als root ausführen / Please run as root:  sudo bash install.sh"
   exit 1
 fi
 
@@ -32,17 +60,17 @@ FIRST_INSTALL=true
 MODE="${MODE:-}"
 MODE="${MODE,,}"
 if [[ -n "$MODE" && "$MODE" != network && "$MODE" != standalone ]]; then
-  red "MODE muss network oder standalone sein."
+  red "$(L "MODE muss network oder standalone sein." "MODE must be network or standalone.")"
   exit 1
 fi
 if $FIRST_INSTALL; then
   if [[ -z "$MODE" ]] && $INTERACTIVE; then
     echo
-    echo "Was möchtest du installieren?"
-    echo "  1) Einzelner Server – einfach, für eine kleine Community (ohne Lobby)"
-    echo "  2) Netzwerk – mehrere Server mit Lobby und Proxy (Velocity, der Nachfolger von BungeeCord)"
+    echo "$(L "Was möchtest du installieren?" "What do you want to install?")"
+    echo "$(L "  1) Einzelner Server – einfach, für eine kleine Community (ohne Lobby)" "  1) Single server – simple, for a small community (no lobby)")"
+    echo "$(L "  2) Netzwerk – mehrere Server mit Lobby und Proxy (Velocity, der Nachfolger von BungeeCord)" "  2) Network – several servers with a lobby and a proxy (Velocity, the successor to BungeeCord)")"
     while [[ -z "$MODE" ]]; do
-      read -rp "Auswahl (1/2): " choice
+      read -rp "$(L "Auswahl (1/2): " "Choice (1/2): ")" choice
       case "$choice" in
         1) MODE=standalone ;;
         2) MODE=network ;;
@@ -55,8 +83,8 @@ else
   installed="$(grep '^SETUP_MODE=' "$INSTALL_DIR/.env" | cut -d= -f2 || true)"
   installed="${installed:-network}"
   if [[ -n "$MODE" && "$MODE" != "$installed" ]]; then
-    red "Hier ist schon die Betriebsart '$installed' installiert. Ein Wechsel ist nicht möglich,"
-    red "installiere '$MODE' bitte auf einer anderen Maschine."
+    red "$(L "Hier ist schon die Betriebsart '$installed' installiert. Ein Wechsel ist nicht möglich," "The mode '$installed' is already installed here. It cannot be changed,")"
+    red "$(L "installiere '$MODE' bitte auf einer anderen Maschine." "please install '$MODE' on another machine.")"
     exit 1
   fi
   MODE="$installed"
@@ -76,11 +104,11 @@ if command -v apt-get >/dev/null 2>&1; then
   fi
 fi
 if ! command -v docker >/dev/null 2>&1; then
-  green "Docker wird installiert ..."
+  green "$(L "Docker wird installiert ..." "Installing Docker ...")"
   curl -fsSL https://get.docker.com | sh
 fi
 if ! docker compose version >/dev/null 2>&1; then
-  red "docker compose fehlt. Bitte das Paket docker-compose-plugin installieren."
+  red "$(L "docker compose fehlt. Bitte das Paket docker-compose-plugin installieren." "docker compose is missing. Please install the package docker-compose-plugin.")"
   exit 1
 fi
 systemctl enable --now docker >/dev/null 2>&1 || true
@@ -88,9 +116,9 @@ systemctl enable --now docker >/dev/null 2>&1 || true
 # Port 25565 muss frei sein (z. B. kein alter Minecraft-Server)
 if $FIRST_INSTALL && command -v ss >/dev/null 2>&1; then
   if ss -tlnp 2>/dev/null | grep -E ':25565\b' | grep -vq docker-proxy; then
-    red "Port 25565 ist schon belegt:"
+    red "$(L "Port 25565 ist schon belegt:" "Port 25565 is already in use:")"
     ss -tlnp | grep -E ':25565\b' || true
-    red "Bitte den alten Minecraft-Server zuerst stoppen, dann install.sh erneut starten."
+    red "$(L "Bitte den alten Minecraft-Server zuerst stoppen, dann install.sh erneut starten." "Please stop the old Minecraft server first, then run install.sh again.")"
     exit 1
   fi
 fi
@@ -98,7 +126,7 @@ fi
 # ---------- Dateien nach /opt/mcnetwork ----------
 mkdir -p "$INSTALL_DIR"
 if [[ "$SRC_DIR" != "$INSTALL_DIR" ]]; then
-  green "Kopiere Dateien nach $INSTALL_DIR ..."
+  green "$(L "Kopiere Dateien nach $INSTALL_DIR ..." "Copying files to $INSTALL_DIR ...")"
   cp -r "$SRC_DIR"/dashboard "$SRC_DIR"/plugins "$SRC_DIR"/velocity "$SRC_DIR"/docker-compose.yml "$INSTALL_DIR"/
   cp "$SRC_DIR"/install.sh "$INSTALL_DIR"/
   [[ -f "$SRC_DIR/README.md" ]] && cp "$SRC_DIR/README.md" "$INSTALL_DIR"/
@@ -110,21 +138,21 @@ rand() { local s; s="$(head -c 128 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9
 
 if [[ ! -f .env ]]; then
   echo
-  echo "Minecraft-Server dürfen nur betrieben werden, wenn du die Minecraft-EULA akzeptierst:"
+  echo "$(L "Minecraft-Server dürfen nur betrieben werden, wenn du die Minecraft-EULA akzeptierst:" "You may only run a Minecraft server if you accept the Minecraft EULA:")"
   echo "  https://aka.ms/MinecraftEULA"
   eula="${ACCEPT_EULA:-}"
   if [[ -z "$eula" ]] && $INTERACTIVE; then
-    read -rp "Akzeptierst du die EULA? (ja/nein): " eula
+    read -rp "$(L "Akzeptierst du die EULA? (ja/nein): " "Do you accept the EULA? (yes/no): ")" eula
   fi
   if ! yes_answer "$eula"; then
-    red "Ohne EULA geht es leider nicht. Abbruch."
+    red "$(L "Ohne EULA geht es leider nicht. Abbruch." "It does not work without the EULA. Aborting.")"
     exit 1
   fi
 
   admin_pw=""
   if $INTERACTIVE; then
     echo
-    read -rsp "Admin-Passwort fürs Dashboard (leer = zufällig erzeugen): " admin_pw; echo
+    read -rsp "$(L "Admin-Passwort fürs Dashboard (leer = zufällig erzeugen): " "Admin password for the dashboard (empty = generate one): ")" admin_pw; echo
   fi
   if [[ -z "$admin_pw" ]]; then
     admin_pw="$(rand 20)"
@@ -141,15 +169,15 @@ if [[ ! -f .env ]]; then
     memory="${SERVER_MEMORY:-}"
     if $INTERACTIVE; then
       echo
-      [[ -n "$name" ]] || read -rp "Name des Servers (leer = Mein Server): " name
-      [[ -n "$memory" ]] || read -rp "Arbeitsspeicher für Minecraft (leer = ${suggested}G): " memory
+      [[ -n "$name" ]] || read -rp "$(L "Name des Servers (leer = Mein Server): " "Server name (empty = My Server): ")" name
+      [[ -n "$memory" ]] || read -rp "$(L "Arbeitsspeicher für Minecraft (leer = ${suggested}G): " "Memory for Minecraft (empty = ${suggested}G): ")" memory
     fi
     # Zeichen entfernen, die in der .env eine Bedeutung haben
-    name="$(printf '%s' "${name:-Mein Server}" | tr -d '"$`\\')"
+    name="$(printf '%s' "${name:-$(L "Mein Server" "My Server")}" | tr -d '"$`\\')"
     memory="${memory^^}"
     [[ ! "$memory" =~ ^[0-9]{1,2}$ ]] || memory="${memory}G"
     if [[ ! "$memory" =~ ^([1-9][0-9]?G|[0-9]{3,5}M)$ ]]; then
-      [[ -z "$memory" ]] || yellow "'$memory' ist keine gültige Angabe (z. B. 4G) – nehme ${suggested}G."
+      [[ -z "$memory" ]] || yellow "$(L "'$memory' ist keine gültige Angabe (z. B. 4G) – nehme ${suggested}G." "'$memory' is not valid (e.g. 4G) – using ${suggested}G.")"
       memory="${suggested}G"
     fi
   fi
@@ -187,6 +215,11 @@ add_secret() {
 add_secret DB_PASSWORD 32
 add_secret DB_ROOT_PASSWORD 32
 add_secret LP_API_KEY 40
+if $FIRST_INSTALL || [[ -n "$LANG_GIVEN" ]]; then
+  # Sprache des Dashboards, dort jederzeit umschaltbar
+  sed -i '/^SETUP_LANG=/d' .env
+  echo "SETUP_LANG=$SETUP_LANG" >> .env
+fi
 grep -q "^DASHBOARD_DOMAIN=" .env || echo "DASHBOARD_DOMAIN=" >> .env
 if ! grep -q "^SETUP_MODE=" .env; then
   profile=network
@@ -204,9 +237,9 @@ source .env
 DOMAIN="${DOMAIN:-$DASHBOARD_DOMAIN}"
 if [[ -z "$DOMAIN" ]] && $FIRST_INSTALL && $INTERACTIVE; then
   echo
-  echo "Soll das Dashboard über eine eigene (Sub-)Domain mit HTTPS erreichbar sein? (optional)"
-  echo "Die Domain muss schon per DNS (A-Eintrag) auf diesen Server zeigen, z. B. panel.deine-domain.de"
-  read -rp "Domain (leer = ohne Domain): " DOMAIN
+  echo "$(L "Soll das Dashboard über eine eigene (Sub-)Domain mit HTTPS erreichbar sein? (optional)" "Should the dashboard be reachable on your own (sub)domain with HTTPS? (optional)")"
+  echo "$(L "Die Domain muss schon per DNS (A-Eintrag) auf diesen Server zeigen, z. B. panel.deine-domain.de" "The domain must already point to this server via DNS (A record), e.g. panel.your-domain.com")"
+  read -rp "$(L "Domain (leer = ohne Domain): " "Domain (empty = no domain): ")" DOMAIN
 fi
 sed -i "s|^DASHBOARD_DOMAIN=.*|DASHBOARD_DOMAIN=$DOMAIN|" .env
 
@@ -215,10 +248,10 @@ if $FIRST_INSTALL && [[ -z "$DOMAIN" ]]; then
   access="${DASHBOARD_ACCESS:-}"
   if [[ -z "$access" ]] && $INTERACTIVE; then
     echo
-    echo "Wie willst du das Dashboard ohne Domain öffnen?"
-    echo "  1) Per SSH-Tunnel – sicher, empfohlen für Server im Internet"
-    echo "  2) Direkt über http://IP:8080 – einfach, aber unverschlüsselt: nur fürs Heimnetz empfohlen"
-    read -rp "Auswahl (leer = 1): " choice
+    echo "$(L "Wie willst du das Dashboard ohne Domain öffnen?" "How do you want to open the dashboard without a domain?")"
+    echo "$(L "  1) Per SSH-Tunnel – sicher, empfohlen für Server im Internet" "  1) Through an SSH tunnel – secure, recommended for servers on the internet")"
+    echo "$(L "  2) Direkt über http://IP:8080 – einfach, aber unverschlüsselt: nur fürs Heimnetz empfohlen" "  2) Directly at http://IP:8080 – simple but unencrypted: only recommended for your home network")"
+    read -rp "$(L "Auswahl (leer = 1): " "Choice (empty = 1): ")" choice
     if [[ "$choice" == 2 ]]; then access=direct; fi
   fi
   if [[ "$access" == direct ]]; then
@@ -237,7 +270,7 @@ if ! $STANDALONE; then
 fi
 
 # ---------- Plugins bauen (in Docker, kein Java auf dem Server nötig) ----------
-green "Baue Plugins (beim ersten Mal dauert das ein paar Minuten) ..."
+green "$(L "Baue Plugins (beim ersten Mal dauert das ein paar Minuten) ..." "Building plugins (this takes a few minutes the first time) ...")"
 plugins=(network-chat)
 $STANDALONE || plugins+=(velocity-sync lobby-selector)
 for plugin in "${plugins[@]}"; do
@@ -260,23 +293,23 @@ if [[ -n "$DOMAIN" ]]; then
   if [[ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]]; then
     HTTPS=true
   elif ! command -v apt-get >/dev/null 2>&1; then
-    yellow "HTTPS wird automatisch nur auf Debian/Ubuntu eingerichtet – überspringe."
+    yellow "$(L "HTTPS wird automatisch nur auf Debian/Ubuntu eingerichtet – überspringe." "HTTPS is only set up automatically on Debian/Ubuntu – skipping.")"
   else
     server_ip="$(curl -s -4 -m 5 https://ifconfig.me || true)"
     domain_ip="$(getent ahostsv4 "$DOMAIN" | awk '{print $1; exit}' || true)"
     if [[ -n "$server_ip" && "$domain_ip" != "$server_ip" ]]; then
-      yellow "Achtung: $DOMAIN zeigt auf '${domain_ip:-nichts}', dieser Server hat $server_ip."
-      yellow "Das Zertifikat klappt erst, wenn der DNS-Eintrag stimmt."
+      yellow "$(L "Achtung: $DOMAIN zeigt auf '${domain_ip:-nichts}', dieser Server hat $server_ip." "Warning: $DOMAIN points to '${domain_ip:-nothing}', this server has $server_ip.")"
+      yellow "$(L "Das Zertifikat klappt erst, wenn der DNS-Eintrag stimmt." "The certificate will only work once the DNS record is correct.")"
     fi
     echo
-    echo "Für das HTTPS-Zertifikat muss man den Bedingungen von Let's Encrypt zustimmen:"
+    echo "$(L "Für das HTTPS-Zertifikat muss man den Bedingungen von Let's Encrypt zustimmen:" "For the HTTPS certificate you have to agree to the terms of Let's Encrypt:")"
     echo "  https://letsencrypt.org/repository/"
     le="${ACCEPT_LE:-}"
-    if [[ -z "$le" ]] && $INTERACTIVE; then read -rp "Akzeptierst du die Let's-Encrypt-Bedingungen? (ja/nein): " le; fi
+    if [[ -z "$le" ]] && $INTERACTIVE; then read -rp "$(L "Akzeptierst du die Let's-Encrypt-Bedingungen? (ja/nein): " "Do you accept the Let's Encrypt terms? (yes/no): ")" le; fi
     if yes_answer "$le"; then
       email="${LE_EMAIL:-}"
-      if [[ -z "$email" ]] && $INTERACTIVE; then read -rp "E-Mail für Ablauf-Warnungen (optional, leer = keine): " email; fi
-      green "Richte nginx und HTTPS für $DOMAIN ein ..."
+      if [[ -z "$email" ]] && $INTERACTIVE; then read -rp "$(L "E-Mail für Ablauf-Warnungen (optional, leer = keine): " "E-mail for expiry warnings (optional, empty = none): ")" email; fi
+      green "$(L "Richte nginx und HTTPS für $DOMAIN ein ..." "Setting up nginx and HTTPS for $DOMAIN ...")"
       DEBIAN_FRONTEND=noninteractive apt-get update -qq
       DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx certbot python3-certbot-nginx >/dev/null
       cat > /etc/nginx/sites-available/mcnetwork-dashboard <<NGINX
@@ -303,10 +336,10 @@ NGINX
       if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos "${mail_arg[@]}" --redirect; then
         HTTPS=true
       else
-        yellow "Zertifikat fehlgeschlagen – prüfe den DNS-Eintrag und starte install.sh danach erneut."
+        yellow "$(L "Zertifikat fehlgeschlagen – prüfe den DNS-Eintrag und starte install.sh danach erneut." "Certificate failed – check the DNS record, then run install.sh again.")"
       fi
     else
-      yellow "Ohne Zustimmung kein Zertifikat – das Dashboard ist vorerst nur ohne Domain erreichbar."
+      yellow "$(L "Ohne Zustimmung kein Zertifikat – das Dashboard ist vorerst nur ohne Domain erreichbar." "No certificate without your agreement – for now the dashboard is only reachable without a domain.")"
     fi
   fi
 fi
@@ -328,7 +361,7 @@ if is_running mc-velocity; then PROXY_WAS_RUNNING=true; fi
 PRIMARY_WAS_RUNNING=false
 if is_running "$PRIMARY"; then PRIMARY_WAS_RUNNING=true; fi
 
-green "Starte alle Dienste ..."
+green "$(L "Starte alle Dienste ..." "Starting all services ...")"
 docker compose up -d --build
 
 # Docker hinterlässt beim Neuerstellen manchmal einen Namen wie "abc123_mc-dashboard"
@@ -353,28 +386,28 @@ fi
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 IP="$(curl -s -4 -m 5 https://ifconfig.me 2>/dev/null || echo "$LAN_IP")"
 echo
-green "Fertig!"
-echo "  Minecraft:   ${IP:-DEINE-IP}  (Port 25565)"
+green "$(L "Fertig!" "Done!")"
+echo "$(L "  Minecraft:   ${IP:-DEINE-IP}  (Port 25565)" "  Minecraft:   ${IP:-YOUR-IP}  (port 25565)")"
 if $HTTPS; then
   echo "  Dashboard:   https://$DOMAIN"
 elif [[ "$DASHBOARD_BIND" == 0.0.0.0 ]]; then
-  echo "  Dashboard:   http://${LAN_IP:-DEINE-IP}:8080"
-  if [[ -n "$IP" && "$IP" != "$LAN_IP" ]]; then echo "               (öffentliche IP: $IP)"; fi
+  echo "$(L "  Dashboard:   http://${LAN_IP:-DEINE-IP}:8080" "  Dashboard:   http://${LAN_IP:-YOUR-IP}:8080")"
+  if [[ -n "$IP" && "$IP" != "$LAN_IP" ]]; then echo "$(L "               (öffentliche IP: $IP)" "               (public IP: $IP)")"; fi
 else
-  echo "  Dashboard:   per SSH-Tunnel – auf deinem PC:"
-  echo "                 ssh -L 8080:localhost:8080 root@${IP:-DEINE-IP}"
-  echo "               dann im Browser http://localhost:8080 öffnen"
+  echo "$(L "  Dashboard:   per SSH-Tunnel – auf deinem PC:" "  Dashboard:   through an SSH tunnel – on your PC:")"
+  echo "$(L "                 ssh -L 8080:localhost:8080 root@${IP:-DEINE-IP}" "                 ssh -L 8080:localhost:8080 root@${IP:-YOUR-IP}")"
+  echo "$(L "               dann im Browser http://localhost:8080 öffnen" "               then open http://localhost:8080 in your browser")"
 fi
 if [[ -n "${GENERATED_PW:-}" ]] && ! $INTERACTIVE; then
-  echo "  Passwort:    steht in $INSTALL_DIR/.env (ADMIN_PASSWORD)"
+  echo "$(L "  Passwort:    steht in $INSTALL_DIR/.env (ADMIN_PASSWORD)" "  Password:    see $INSTALL_DIR/.env (ADMIN_PASSWORD)")"
 elif [[ -n "${GENERATED_PW:-}" ]]; then
-  echo "  Passwort:    $GENERATED_PW   (steht auch in $INSTALL_DIR/.env)"
+  echo "$(L "  Passwort:    $GENERATED_PW   (steht auch in $INSTALL_DIR/.env)" "  Password:    $GENERATED_PW   (also in $INSTALL_DIR/.env)")"
 fi
 echo
 if $STANDALONE; then
-  echo "Der Minecraft-Server wird jetzt im Hintergrund heruntergeladen und gestartet (1-3 Minuten)."
-  echo "Den Fortschritt siehst du im Dashboard unter Server -> Konsole."
+  echo "$(L "Der Minecraft-Server wird jetzt im Hintergrund heruntergeladen und gestartet (1-3 Minuten)." "The Minecraft server is now being downloaded and started in the background (1-3 minutes).")"
+  echo "$(L "Den Fortschritt siehst du im Dashboard unter Server -> Konsole." "You can follow the progress in the dashboard under Server -> Console.")"
 else
-  echo "Die Lobby wird jetzt im Hintergrund heruntergeladen und eingerichtet (1-3 Minuten)."
-  echo "Den Fortschritt siehst du im Dashboard unter Server -> Lobby -> Konsole."
+  echo "$(L "Die Lobby wird jetzt im Hintergrund heruntergeladen und eingerichtet (1-3 Minuten)." "The lobby is now being downloaded and set up in the background (1-3 minutes).")"
+  echo "$(L "Den Fortschritt siehst du im Dashboard unter Server -> Lobby -> Konsole." "You can follow the progress in the dashboard under Server -> Lobby -> Console.")"
 fi

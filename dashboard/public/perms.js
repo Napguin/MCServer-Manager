@@ -7,8 +7,8 @@ const MC_COLORS = {
 };
 
 const DURATIONS = [
-  ['0', 'Dauerhaft'], ['3600', '1 Stunde'], ['86400', '1 Tag'], ['604800', '7 Tage'],
-  ['2592000', '30 Tage'], ['7776000', '90 Tage'],
+  ['0', T('Dauerhaft')], ['3600', T('1 Stunde')], ['86400', T('1 Tag')], ['604800', T('7 Tage')],
+  ['2592000', T('30 Tage')], ['7776000', T('90 Tage')],
 ];
 
 let permsServers = [];
@@ -57,19 +57,19 @@ function mcSpan(text) {
 }
 
 function serverLabel(id) {
-  if (!id) return 'überall';
+  if (!id) return T('überall');
   return permsServers.find((s) => s.id === id)?.name ?? id;
 }
 
 function expiryLabel(expiry) {
   if (!expiry) return '';
   const date = new Date(expiry * 1000);
-  return `bis ${date.toLocaleDateString('de-DE')} ${date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+  return T`bis ${date.toLocaleDateString(LOCALE)} ${date.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 function serverSelect(name = 'server') {
   return el('select', { name },
-    el('option', { value: '' }, 'Auf allen Servern'),
+    el('option', { value: '' }, T('Auf allen Servern')),
     ...permsServers.map((s) => el('option', { value: s.id }, s.name)));
 }
 
@@ -87,7 +87,7 @@ function updateServerPermSuggestions() {
   for (const s of servers) {
     if (s.id === 'lobby') continue;
     list.append(el('option', { value: `network.server.${s.id}`, 'data-server': s.id },
-      `Darf ${s.name} betreten${s.restricted ? ' (geschützt)' : ''}`));
+      T`Darf ${s.name} betreten${s.restricted ? T(' (geschützt)') : ''}`));
   }
 }
 
@@ -125,21 +125,21 @@ async function loadRoles() {
     grid.append(el('article', { class: 'card server' },
       el('div', { class: 'role-head' },
         el('strong', {}, role.displayName || role.name),
-        el('small', { class: 'muted' }, `${role.name} · Gewicht ${role.weight}`)),
-      el('div', {}, mcSpan(`${role.prefix}${role.displayName || 'Spielername'}${role.suffix}`)),
+        el('small', { class: 'muted' }, T`${role.name} · Gewicht ${role.weight}`)),
+      el('div', {}, mcSpan(`${role.prefix}${role.displayName || T('Spielername')}${role.suffix}`)),
       el('div', { class: 'chips' },
-        ...role.parents.map((p) => el('span', { class: 'chip static' }, el('small', {}, 'erbt '), p)),
-        el('span', { class: 'chip static' }, role.features.all.on ? 'Alle Rechte' : `${features.filter((f) => role.features[f.id].on).length} von ${features.length} Rechten an`)),
+        ...role.parents.map((p) => el('span', { class: 'chip static' }, el('small', {}, T('erbt ')), p)),
+        el('span', { class: 'chip static' }, role.features.all.on ? T('Alle Rechte') : T`${features.filter((f) => role.features[f.id].on).length} von ${features.length} Rechten an`)),
       el('div', { class: 'server-actions' },
-        el('button', { class: 'btn small', onclick: () => openRole(role) }, 'Bearbeiten')),
+        el('button', { class: 'btn small', onclick: () => openRole(role) }, T('Bearbeiten'))),
     ));
   }
 }
 
 $('#presets-btn').addEventListener('click', async () => {
-  if (!confirm('Rollen Spieler, VIP, Moderator, Admin und Owner anlegen?\nJede Rolle bekommt passende Rechte, Admin und Owner alle. Du kannst danach alles einzeln umschalten.')) return;
+  if (!confirm(T('Rollen Spieler, VIP, Moderator, Admin und Owner anlegen?\nJede Rolle bekommt passende Rechte, Admin und Owner alle. Du kannst danach alles einzeln umschalten.'))) return;
   try {
-    await api('POST', '/api/perms/presets');
+    await api('POST', '/api/perms/presets', { lang: UI_LANG });
   } catch (err) {
     alert(err.message);
   }
@@ -164,7 +164,7 @@ for (const [code, color] of Object.entries(MC_COLORS)) {
 }
 for (const [code, label] of [['l', 'B'], ['o', 'I'], ['n', 'U'], ['r', 'R']]) {
   $('#color-help').append(el('button', {
-    type: 'button', title: { l: 'Fett', o: 'Kursiv', n: 'Unterstrichen', r: 'Zurücksetzen' }[code],
+    type: 'button', title: { l: T('Fett'), o: T('Kursiv'), n: T('Unterstrichen'), r: T('Zurücksetzen') }[code],
     style: 'background:#2d3540', onclick: () => insertCode(`&${code}`),
   }, label));
 }
@@ -180,7 +180,7 @@ function insertCode(code) {
 
 function updateRolePreview() {
   const f = roleForm.elements;
-  $('#role-preview').replaceChildren(mcText(`${f.prefix.value}${f.displayName.value || 'Spielername'}${f.suffix.value}&7: Hallo!`));
+  $('#role-preview').replaceChildren(mcText(T`${f.prefix.value}${f.displayName.value || T('Spielername')}${f.suffix.value}&7: Hallo!`));
 }
 
 function openRole(role) {
@@ -190,7 +190,7 @@ function openRole(role) {
   const f = roleForm.elements;
   roleForm.querySelectorAll('.role-create-only').forEach((n) => n.classList.toggle('hidden', !!role));
   f.name.required = !role;
-  $('#role-title').textContent = role ? `Rolle: ${role.displayName || role.name}` : 'Neue Rolle';
+  $('#role-title').textContent = role ? T`Rolle: ${role.displayName || role.name}` : T('Neue Rolle');
   $('#role-delete').classList.toggle('hidden', !role || role.name === 'default');
   $('#role-perms').classList.toggle('hidden', !role);
   if (role) {
@@ -231,14 +231,14 @@ function renderFeatures(role) {
   $('#role-recommended').classList.toggle('hidden', !role.recommended);
   const groups = [...new Set(features.map((f) => f.group))];
   $('#role-features').replaceChildren(...groups.map((group) => el('fieldset', { class: 'feature-group' },
-    el('legend', {}, group),
+    el('legend', {}, T(group)),
     ...features.filter((f) => f.group === group).map((f) => {
       const state = role.features[f.id];
       const from = roles.find((r) => r.name === state.from);
-      const note = state.partial ? 'teilweise an' : state.from ? `geerbt von ${from?.displayName || state.from}` : '';
+      const note = state.partial ? T('teilweise an') : state.from ? T`geerbt von ${from?.displayName || state.from}` : '';
       const input = el('input', { type: 'checkbox', role: 'switch', ...(state.on ? { checked: '' } : {}) });
       input.addEventListener('change', () => {
-        if (f.danger && !confirm(`„${f.label}“ für ${role.displayName || role.name} ${input.checked ? 'einschalten' : 'ausschalten'}?`)) {
+        if (f.danger && !confirm(T`„${T(f.label)}“ für ${role.displayName || role.name} ${input.checked ? T('einschalten') : T('ausschalten')}?`)) {
           input.checked = !input.checked;
           return;
         }
@@ -246,7 +246,7 @@ function renderFeatures(role) {
       });
       return el('label', { class: 'feature', title: f.keys.join('\n') },
         input,
-        el('span', {}, f.label, el('small', {}, [f.hint, note].filter(Boolean).join(' · '))));
+        el('span', {}, T(f.label), el('small', {}, [T(f.hint), note].filter(Boolean).join(' · '))));
     }))));
 }
 
@@ -307,7 +307,7 @@ roleForm.addEventListener('submit', async (e) => {
 });
 
 $('#role-delete').addEventListener('click', async () => {
-  if (!editingRole || !confirm(`Rolle „${editingRole.displayName || editingRole.name}“ löschen? Spieler verlieren diese Rolle.`)) return;
+  if (!editingRole || !confirm(T`Rolle „${editingRole.displayName || editingRole.name}“ löschen? Spieler verlieren diese Rolle.`)) return;
   try {
     await api('DELETE', `/api/perms/groups/${editingRole.name}`);
     roleDialog.close();
@@ -325,10 +325,10 @@ function renderPermEditor(container, permissions, { add, remove, reload }) {
 
   const draw = (perms) => {
     list.replaceChildren();
-    if (!perms.length) list.append(el('div', { class: 'list-empty' }, 'Noch keine Rechte.'));
+    if (!perms.length) list.append(el('div', { class: 'list-empty' }, T('Noch keine Rechte.')));
     for (const perm of perms) {
       list.append(el('div', { class: 'perm-row' },
-        el('span', { class: perm.value ? 'allow' : 'deny', title: perm.value ? 'erlaubt' : 'verboten' }, perm.value ? '✔' : '✖'),
+        el('span', { class: perm.value ? 'allow' : 'deny', title: perm.value ? T('erlaubt') : T('verboten') }, perm.value ? '✔' : '✖'),
         el('code', {}, perm.key),
         el('small', { class: 'muted' }, [serverLabel(perm.server), expiryLabel(perm.expiry)].filter(Boolean).join(' · ')),
         el('button', {
@@ -342,16 +342,16 @@ function renderPermEditor(container, permissions, { add, remove, reload }) {
               error.textContent = err.message;
             }
           },
-        }, 'Entfernen')));
+        }, T('Entfernen'))));
     }
   };
 
   const form = el('form', { class: 'perm-add' },
-    el('input', { name: 'key', list: 'perm-suggestions', placeholder: 'Recht, z. B. essentials.fly', required: '', autocomplete: 'off' }),
-    el('select', { name: 'value' }, el('option', { value: 'true' }, 'Erlaubt'), el('option', { value: 'false' }, 'Verboten')),
+    el('input', { name: 'key', list: 'perm-suggestions', placeholder: T('Recht, z. B. essentials.fly'), required: '', autocomplete: 'off' }),
+    el('select', { name: 'value' }, el('option', { value: 'true' }, T('Erlaubt')), el('option', { value: 'false' }, T('Verboten'))),
     serverSelect(),
     durationSelect(),
-    el('button', { class: 'btn primary', type: 'submit' }, 'Hinzufügen'));
+    el('button', { class: 'btn primary', type: 'submit' }, T('Hinzufügen')));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -378,7 +378,7 @@ async function loadPlayerList() {
     const { players } = await api('GET', '/api/perms/players');
     list.replaceChildren();
     if (!players.length) {
-      list.append(el('div', { class: 'list-empty' }, 'Noch kein Spieler hat eine besondere Rolle.'));
+      list.append(el('div', { class: 'list-empty' }, T('Noch kein Spieler hat eine besondere Rolle.')));
       return;
     }
     for (const p of players) {
@@ -441,17 +441,17 @@ function renderPlayer(player) {
       role?.displayName || g.group,
       g.server || g.expiry ? el('small', {}, [g.server && serverLabel(g.server), g.expiry && expiryLabel(g.expiry)].filter(Boolean).join(' · ')) : null,
       g.group === 'default' && !g.server ? null : el('button', {
-        title: 'Rolle entfernen',
+        title: T('Rolle entfernen'),
         onclick: () => run(() => api('DELETE', `${base}/nodes`, { node: g.node })),
       }, '×')));
   }
-  if (!groups.length) groupChips.append(el('span', { class: 'muted' }, 'Nur Standard-Rolle'));
+  if (!groups.length) groupChips.append(el('span', { class: 'muted' }, T('Nur Standard-Rolle')));
 
   const addGroup = el('form', { class: 'inline-form' },
     el('select', { name: 'group' }, ...roles.filter((r) => r.name !== 'default').map((r) => el('option', { value: r.name }, r.displayName || r.name))),
     serverSelect(),
     durationSelect(),
-    el('button', { class: 'btn primary', type: 'submit' }, 'Rolle geben'));
+    el('button', { class: 'btn primary', type: 'submit' }, T('Rolle geben')));
   addGroup.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = addGroup.elements;
@@ -461,9 +461,9 @@ function renderPlayer(player) {
 
   // Eigener Prefix
   const meta = el('form', { class: 'inline-form' },
-    el('input', { name: 'prefix', placeholder: 'Eigener Prefix (leer = von der Rolle)', maxlength: '64', value: player.prefix }),
-    el('input', { name: 'suffix', placeholder: 'Eigener Suffix', maxlength: '64', value: player.suffix }),
-    el('button', { class: 'btn', type: 'submit' }, 'Speichern'));
+    el('input', { name: 'prefix', placeholder: T('Eigener Prefix (leer = von der Rolle)'), maxlength: '64', value: player.prefix }),
+    el('input', { name: 'suffix', placeholder: T('Eigener Suffix'), maxlength: '64', value: player.suffix }),
+    el('button', { class: 'btn', type: 'submit' }, T('Speichern')));
   meta.addEventListener('submit', (e) => {
     e.preventDefault();
     run(() => api('PUT', `${base}/meta`, { prefix: meta.elements.prefix.value, suffix: meta.elements.suffix.value }));
@@ -483,13 +483,13 @@ function renderPlayer(player) {
     el('div', { class: 'player-head' },
       el('img', { src: `https://mc-heads.net/avatar/${player.uuid}/48`, alt: '', referrerpolicy: 'no-referrer' }),
       el('div', { class: 'grow' },
-        el('strong', {}, player.username ?? 'Unbekannt'),
+        el('strong', {}, player.username ?? T('Unbekannt')),
         el('small', {}, player.uuid)),
       el('div', {}, mcSpan(`${player.effectivePrefix}${player.username ?? ''}${player.effectiveSuffix}`))),
-    el('div', {}, el('h2', { class: 'subhead' }, 'Rollen'), groupChips),
+    el('div', {}, el('h2', { class: 'subhead' }, T('Rollen')), groupChips),
     addGroup,
     el('div', {}, el('h2', { class: 'subhead' }, 'Prefix'), meta),
-    el('div', {}, el('h2', { class: 'subhead' }, 'Einzelne Rechte'), permEditor),
+    el('div', {}, el('h2', { class: 'subhead' }, T('Einzelne Rechte')), permEditor),
     error,
   );
 }

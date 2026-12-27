@@ -327,7 +327,7 @@ export function permissionsRouter(lp, listServers, listRestricted = () => []) {
   // Typische Rollen mit einem Klick anlegen
   router.post('/presets', async (req, res) => {
     const presets = [
-      { name: 'default', displayName: 'Spieler', prefix: '&7', weight: 0, parents: [] },
+      { name: 'default', displayName: req.body?.lang === 'en' ? 'Player' : 'Spieler', prefix: '&7', weight: 0, parents: [] },
       { name: 'vip', displayName: 'VIP', prefix: '&6[VIP] &e', weight: 20, parents: ['default'] },
       { name: 'mod', displayName: 'Moderator', prefix: '&9[Mod] &b', weight: 50, parents: ['vip'] },
       { name: 'admin', displayName: 'Admin', prefix: '&c[Admin] &f', weight: 90, parents: ['mod'] },

@@ -12,11 +12,11 @@ const ICONS = [
 
 const STATUS_TEXT = {
   online: 'Online',
-  starting: 'Startet …',
-  setup: 'Wird eingerichtet …',
-  stopped: 'Gestoppt',
-  missing: 'Wird erstellt …',
-  unknown: 'Unbekannt',
+  starting: T('Startet …'),
+  setup: T('Wird eingerichtet …'),
+  stopped: T('Gestoppt'),
+  missing: T('Wird erstellt …'),
+  unknown: T('Unbekannt'),
 };
 
 let servers = [];
@@ -36,9 +36,9 @@ async function api(method, url, body) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && url !== '/api/login') {
     showLogin();
-    throw new Error('Nicht angemeldet');
+    throw new Error(T('Nicht angemeldet'));
   }
-  if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
+  if (!res.ok) throw new Error(data.error ? serverText(data.error) : T`Fehler ${res.status}`);
   return data;
 }
 
@@ -86,7 +86,7 @@ async function refresh() {
     const what = standalone ? 'Server' : 'Proxy';
     proxy.className = `pill ${data.proxyOnline ? 'online' : 'offline'}`;
     proxy.textContent = data.proxyOnline ? `${what} online` : `${what} offline`;
-    $('#total-players').textContent = `${data.totalPlayers} Spieler online`;
+    $('#total-players').textContent = T`${data.totalPlayers} Spieler online`;
     renderServers();
   } catch {
     /* nächster Versuch beim nächsten Intervall */
@@ -108,7 +108,7 @@ function renderServers() {
   const grid = $('#server-grid');
   grid.replaceChildren();
   if (!servers.length) {
-    grid.append(el('div', { class: 'card empty' }, 'Noch keine Server.'));
+    grid.append(el('div', { class: 'card empty' }, T('Noch keine Server.')));
     return;
   }
   for (const s of servers) {
@@ -118,25 +118,25 @@ function renderServers() {
 
     const meta = el('div', { class: 'server-meta' },
       el('span', { class: `pill ${s.status}` }, STATUS_TEXT[s.status] || s.status),
-      el('span', { class: 'pill plain' }, `${s.players} Spieler`),
+      el('span', { class: 'pill plain' }, T`${s.players} Spieler`),
       el('span', { class: 'pill plain' }, `${s.typeLabel} ${s.version}`),
       el('span', { class: 'pill plain' }, `${s.memory} RAM`),
       isLobby ? el('span', { class: 'pill plain' }, 'Lobby') : null,
-      s.containerRev === null ? el('span', { class: 'pill starting' }, 'Neustart nötig') : null,
-      s.hidden && !isLobby ? el('span', { class: 'pill plain' }, 'ausgeblendet') : null,
-      s.restricted ? el('span', { class: 'pill plain', title: `Recht: network.server.${s.id}` }, '🔒 geschützt') : null,
+      s.containerRev === null ? el('span', { class: 'pill starting' }, T('Neustart nötig')) : null,
+      s.hidden && !isLobby ? el('span', { class: 'pill plain' }, T('ausgeblendet')) : null,
+      s.restricted ? el('span', { class: 'pill plain', title: T`Recht: network.server.${s.id}` }, T('🔒 geschützt')) : null,
     );
 
     const actions = el('div', { class: 'server-actions' },
       running
-        ? el('button', { class: 'btn small', onclick: () => action(s.id, 'stop') }, 'Stoppen')
-        : el('button', { class: 'btn small', onclick: () => action(s.id, 'start') }, 'Starten'),
-      el('button', { class: 'btn small', onclick: () => action(s.id, 'restart') }, 'Neustart'),
-      el('button', { class: 'btn small', onclick: () => openConsole({ id: s.id, name: s.name }) }, 'Konsole'),
+        ? el('button', { class: 'btn small', onclick: () => action(s.id, 'stop') }, T('Stoppen'))
+        : el('button', { class: 'btn small', onclick: () => action(s.id, 'start') }, T('Starten')),
+      el('button', { class: 'btn small', onclick: () => action(s.id, 'restart') }, T('Neustart')),
+      el('button', { class: 'btn small', onclick: () => openConsole({ id: s.id, name: s.name }) }, T('Konsole')),
       el('button', { class: 'btn small', onclick: () => openPlugins(s) }, s.contentLabel),
-      el('button', { class: 'btn small', onclick: () => openFiles(s) }, 'Dateien'),
-      el('button', { class: 'btn small', onclick: () => openEdit(s) }, 'Bearbeiten'),
-      isPrimary ? null : el('button', { class: 'btn small danger', onclick: () => removeServer(s) }, 'Löschen'),
+      el('button', { class: 'btn small', onclick: () => openFiles(s) }, T('Dateien')),
+      el('button', { class: 'btn small', onclick: () => openEdit(s) }, T('Bearbeiten')),
+      isPrimary ? null : el('button', { class: 'btn small danger', onclick: () => removeServer(s) }, T('Löschen')),
     );
 
     grid.append(el('article', { class: 'card server' },
@@ -163,8 +163,8 @@ async function action(id, name) {
 }
 
 async function removeServer(s) {
-  if (!confirm(`Server „${s.name}“ wirklich löschen?`)) return;
-  const deleteFiles = confirm('Auch die Welt und alle Dateien des Servers löschen?\n\nOK = alles löschen, Abbrechen = Dateien behalten');
+  if (!confirm(T`Server „${s.name}“ wirklich löschen?`)) return;
+  const deleteFiles = confirm(T('Auch die Welt und alle Dateien des Servers löschen?\n\nOK = alles löschen, Abbrechen = Dateien behalten'));
   try {
     await api('DELETE', `/api/servers/${s.id}${deleteFiles ? '?deleteFiles=1' : ''}`);
   } catch (err) {
@@ -197,7 +197,7 @@ $('#add-btn').addEventListener('click', () => {
   editingId = null;
   form.reset();
   setMode(true);
-  $('#server-dialog-title').textContent = 'Server hinzufügen';
+  $('#server-dialog-title').textContent = T('Server hinzufügen');
   $('#server-error').textContent = '';
   updateRestrictHint();
   dialog.showModal();
@@ -216,7 +216,7 @@ function openEdit(s) {
   editingId = s.id;
   form.reset();
   setMode(false);
-  $('#server-dialog-title').textContent = `${s.name} bearbeiten`;
+  $('#server-dialog-title').textContent = T`${s.name} bearbeiten`;
   $('#server-error').textContent = '';
   form.elements.name.value = s.name;
   const memory = form.elements.memory;
@@ -271,9 +271,9 @@ const consoleDialog = $('#console-dialog');
 
 function openConsole(target) {
   consoleTarget = target;
-  $('#console-title').textContent = target.proxy ? 'Proxy (Velocity) – Logs' : `Konsole – ${target.name}`;
+  $('#console-title').textContent = target.proxy ? T('Proxy (Velocity) – Logs') : T`Konsole – ${target.name}`;
   $('#console-form').classList.toggle('hidden', !!target.proxy);
-  $('#console-output').textContent = 'Lade …';
+  $('#console-output').textContent = T('Lade …');
   consoleDialog.showModal();
   loadLogs(true);
   clearInterval(consoleTimer);
@@ -289,7 +289,7 @@ async function loadLogs(forceScroll) {
   try {
     const url = consoleTarget.proxy ? '/api/proxy/logs' : `/api/servers/${consoleTarget.id}/logs`;
     const data = await api('GET', url);
-    out.textContent = data.logs || '(noch keine Ausgabe)';
+    out.textContent = (data.logs?.startsWith('Keine Logs verfügbar') ? serverText(data.logs) : data.logs) || T('(noch keine Ausgabe)');
     if (forceScroll || atBottom) out.scrollTop = out.scrollHeight;
   } catch (err) {
     out.textContent = err.message;
@@ -312,7 +312,7 @@ $('#console-form').addEventListener('submit', async (e) => {
 
 $('#proxy-logs-btn').addEventListener('click', () => openConsole({ proxy: true }));
 $('#proxy-restart-btn').addEventListener('click', async () => {
-  if (!confirm('Proxy neu starten? Alle Spieler werden kurz getrennt.')) return;
+  if (!confirm(T('Proxy neu starten? Alle Spieler werden kurz getrennt.'))) return;
   try {
     await api('POST', '/api/proxy/restart');
   } catch (err) {
@@ -332,7 +332,7 @@ function formatSize(bytes) {
 }
 
 function formatCount(n) {
-  return n >= 1e6 ? `${(n / 1e6).toFixed(1)} Mio.` : n >= 1e3 ? `${(n / 1e3).toFixed(0)} Tsd.` : String(n);
+  return n >= 1e6 ? T`${(n / 1e6).toFixed(1)} Mio.` : n >= 1e3 ? T`${(n / 1e3).toFixed(0)} Tsd.` : String(n);
 }
 
 function showTab(name) {
@@ -371,24 +371,24 @@ async function loadPlugins() {
   const list = $('#plugin-list');
   try {
     const data = await api('GET', `/api/servers/${pluginServer.id}/plugins`);
-    $('#plugins-sub').textContent = `${data.type} · Minecraft ${data.gameVersion ?? '(Version wird nach dem ersten Start erkannt)'} · Ordner /${data.folder}`;
+    $('#plugins-sub').textContent = T`${data.type} · Minecraft ${data.gameVersion ?? T('(Version wird nach dem ersten Start erkannt)')} · Ordner /${data.folder}`;
     list.replaceChildren();
     if (!data.files.length) {
-      list.append(el('div', { class: 'list-empty' }, `Noch keine ${pluginServer.contentLabel} installiert.`));
+      list.append(el('div', { class: 'list-empty' }, T`Noch keine ${pluginServer.contentLabel} installiert.`));
       return;
     }
     for (const file of data.files) {
       const info = file.managed
-        ? `${formatSize(file.size)} · vom System verwaltet`
+        ? T`${formatSize(file.size)} · vom System verwaltet`
         : file.modrinth
-          ? `${file.modrinth.title} ${file.modrinth.version} · von Modrinth · ${formatSize(file.size)}`
-          : `${formatSize(file.size)} · manuell hinzugefügt`;
+          ? T`${file.modrinth.title} ${file.modrinth.version} · von Modrinth · ${formatSize(file.size)}`
+          : T`${formatSize(file.size)} · manuell hinzugefügt`;
       list.append(el('div', { class: 'list-item' },
         el('div', { class: 'grow' }, el('strong', {}, file.name), el('small', {}, info)),
         file.modrinth
-          ? el('button', { class: 'btn small', onclick: () => installProject(file.modrinth.projectId, file.modrinth.title) }, 'Aktualisieren')
+          ? el('button', { class: 'btn small', onclick: () => installProject(file.modrinth.projectId, file.modrinth.title) }, T('Aktualisieren'))
           : null,
-        file.managed ? null : el('button', { class: 'btn small danger', onclick: () => deletePlugin(file.name) }, 'Entfernen'),
+        file.managed ? null : el('button', { class: 'btn small danger', onclick: () => deletePlugin(file.name) }, T('Entfernen')),
       ));
     }
   } catch (err) {
@@ -397,7 +397,7 @@ async function loadPlugins() {
 }
 
 async function deletePlugin(name) {
-  if (!confirm(`${name} entfernen?`)) return;
+  if (!confirm(T`${name} entfernen?`)) return;
   try {
     await api('DELETE', `/api/servers/${pluginServer.id}/plugins/${encodeURIComponent(name)}`);
     needsRestart();
@@ -409,13 +409,13 @@ async function deletePlugin(name) {
 
 async function runSearch(query) {
   const results = $('#search-results');
-  results.replaceChildren(el('div', { class: 'list-empty' }, 'Suche …'));
+  results.replaceChildren(el('div', { class: 'list-empty' }, T('Suche …')));
   $('#plugins-error').textContent = '';
   try {
     const data = await api('GET', `/api/servers/${pluginServer.id}/modrinth/search?q=${encodeURIComponent(query)}`);
     results.replaceChildren();
     if (!data.results.length) {
-      results.append(el('div', { class: 'list-empty' }, 'Nichts gefunden, das zu diesem Server passt.'));
+      results.append(el('div', { class: 'list-empty' }, T('Nichts gefunden, das zu diesem Server passt.')));
       return;
     }
     for (const r of data.results) {
@@ -424,9 +424,9 @@ async function runSearch(query) {
         el('div', { class: 'grow' },
           el('strong', {}, r.title),
           el('small', {}, `${r.description}`),
-          el('small', {}, `von ${r.author} · ${formatCount(r.downloads)} Downloads`)),
+          el('small', {}, T`von ${r.author} · ${formatCount(r.downloads)} Downloads`)),
         el('a', { class: 'btn small ghost', href: `https://modrinth.com/project/${r.slug}`, target: '_blank', rel: 'noopener noreferrer' }, 'Info'),
-        el('button', { class: 'btn small primary', onclick: (e) => installProject(r.projectId, r.title, e.target) }, 'Installieren'),
+        el('button', { class: 'btn small primary', onclick: (e) => installProject(r.projectId, r.title, e.target) }, T('Installieren')),
       ));
     }
   } catch (err) {
@@ -442,17 +442,17 @@ $('#search-form').addEventListener('submit', (e) => {
 
 async function installProject(projectId, title, button) {
   $('#plugins-error').textContent = '';
-  if (button) { button.disabled = true; button.textContent = 'Lädt …'; }
+  if (button) { button.disabled = true; button.textContent = T('Lädt …'); }
   try {
     const data = await api('POST', `/api/servers/${pluginServer.id}/modrinth/install`, { projectId });
     const names = data.installed.map((p) => `${p.title} ${p.version}`);
-    if (button) button.textContent = 'Installiert ✓';
+    if (button) button.textContent = T('Installiert ✓');
     $('#upload-status').textContent = '';
-    $('#plugins-sub').textContent = names.length ? `Installiert: ${names.join(', ')}` : `${title} ist schon installiert.`;
+    $('#plugins-sub').textContent = names.length ? T`Installiert: ${names.join(', ')}` : T`${title} ist schon installiert.`;
     needsRestart();
     loadPlugins();
   } catch (err) {
-    if (button) { button.disabled = false; button.textContent = 'Installieren'; }
+    if (button) { button.disabled = false; button.textContent = T('Installieren'); }
     $('#plugins-error').textContent = err.message;
   }
 }
@@ -462,10 +462,10 @@ async function uploadFiles(fileList) {
   $('#plugins-error').textContent = '';
   for (const file of fileList) {
     if (!file.name.toLowerCase().endsWith('.jar')) {
-      $('#plugins-error').textContent = `${file.name}: nur .jar-Dateien`;
+      $('#plugins-error').textContent = T`${file.name}: nur .jar-Dateien`;
       continue;
     }
-    status.textContent = `Lade ${file.name} hoch …`;
+    status.textContent = T`Lade ${file.name} hoch …`;
     try {
       const res = await fetch(`/api/servers/${pluginServer.id}/plugins/upload?name=${encodeURIComponent(file.name)}`, {
         method: 'POST',
@@ -474,8 +474,8 @@ async function uploadFiles(fileList) {
         credentials: 'same-origin',
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
-      status.textContent = `${file.name} hochgeladen.`;
+      if (!res.ok) throw new Error(data.error ? serverText(data.error) : T`Fehler ${res.status}`);
+      status.textContent = T`${file.name} hochgeladen.`;
       needsRestart();
     } catch (err) {
       $('#plugins-error').textContent = `${file.name}: ${err.message}`;
@@ -507,7 +507,7 @@ let fileDirty = false;
 
 function openFiles(s) {
   filesServer = s;
-  $('#files-title').textContent = `Dateien – ${s.name}`;
+  $('#files-title').textContent = T`Dateien – ${s.name}`;
   filesDialog.showModal();
   browse('');
 }
@@ -539,7 +539,7 @@ async function browse(dir) {
       list.append(el('div', { class: 'list-item', onclick: () => browse(dir.split('/').slice(0, -1).join('/')) },
         el('div', { class: 'grow' }, el('strong', {}, '📁 ..'))));
     }
-    if (!data.entries.length) list.append(el('div', { class: 'list-empty' }, 'Ordner ist leer.'));
+    if (!data.entries.length) list.append(el('div', { class: 'list-empty' }, T('Ordner ist leer.')));
     for (const entry of data.entries) {
       const full = dir ? `${dir}/${entry.name}` : entry.name;
       if (entry.type === 'dir') {
@@ -548,7 +548,7 @@ async function browse(dir) {
       } else {
         list.append(el('div', {
           class: `list-item${entry.editable ? '' : ' disabled'}`,
-          title: entry.editable ? 'Bearbeiten' : 'Dieser Dateityp kann nicht bearbeitet werden',
+          title: entry.editable ? T('Bearbeiten') : T('Dieser Dateityp kann nicht bearbeitet werden'),
           onclick: entry.editable ? () => editFile(full) : () => {},
         },
         el('div', { class: 'grow' }, el('strong', {}, `📄 ${entry.name}`)),
@@ -577,14 +577,14 @@ async function editFile(file) {
 }
 
 function leaveEditor(next) {
-  if (currentFile && fileDirty && !confirm('Ungespeicherte Änderungen verwerfen?')) return;
+  if (currentFile && fileDirty && !confirm(T('Ungespeicherte Änderungen verwerfen?'))) return;
   fileDirty = false;
   next();
 }
 
 $('#files-content').addEventListener('input', () => {
   fileDirty = true;
-  $('#files-status').textContent = 'Ungespeichert';
+  $('#files-status').textContent = T('Ungespeichert');
 });
 
 $('#files-content').addEventListener('keydown', (e) => {
@@ -603,7 +603,7 @@ async function saveFile() {
   try {
     await api('PUT', `/api/servers/${filesServer.id}/file`, { path: currentFile, content: $('#files-content').value });
     fileDirty = false;
-    $('#files-status').textContent = 'Gespeichert ✓ – meist ist ein Neustart nötig';
+    $('#files-status').textContent = T('Gespeichert ✓ – meist ist ein Neustart nötig');
   } catch (err) {
     $('#files-error').textContent = err.message;
   }
@@ -612,7 +612,7 @@ async function saveFile() {
 $('#files-save').addEventListener('click', saveFile);
 $('#files-back').addEventListener('click', () => leaveEditor(() => browse(currentDir)));
 filesDialog.addEventListener('cancel', (e) => {
-  if (currentFile && fileDirty && !confirm('Ungespeicherte Änderungen verwerfen?')) e.preventDefault();
+  if (currentFile && fileDirty && !confirm(T('Ungespeicherte Änderungen verwerfen?'))) e.preventDefault();
 });
 
 // ---------- Navigation ----------

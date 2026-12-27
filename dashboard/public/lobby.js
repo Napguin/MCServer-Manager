@@ -6,7 +6,8 @@ const lobbyForm = $('#lobby-form');
 const TRANSLATABLE = ['welcomeTitle', 'welcomeSubtitle', 'hologram', 'scoreboardTitle', 'scoreboardLines', 'tabHeader', 'tabFooter', 'tabEntry', 'bossBar'];
 let lobbyDefaults = null;
 let lobbyData = {};
-let lobbyLang = 'de';
+let lobbyLang = UI_LANG;
+document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === lobbyLang));
 
 const keyFor = (name) => (lobbyLang === 'en' && TRANSLATABLE.includes(name) ? `${name}_en` : name);
 
@@ -53,15 +54,15 @@ lobbyForm.addEventListener('submit', async (e) => {
   try {
     lobbyData = { ...(await api('PUT', '/api/lobby', lobbyData)).settings };
     fillLobbyForm();
-    status.textContent = 'Gespeichert ✓ – in wenigen Sekunden im Spiel';
+    status.textContent = T('Gespeichert ✓ – in wenigen Sekunden im Spiel');
   } catch (err) {
     status.textContent = err.message;
   }
 });
 
 $('#lobby-reset').addEventListener('click', () => {
-  if (!lobbyDefaults || !confirm('Alle Texte (Deutsch und Englisch) und Schalter auf die Standardwerte zurücksetzen? (Erst mit „Speichern“ übernommen)')) return;
+  if (!lobbyDefaults || !confirm(T('Alle Texte (Deutsch und Englisch) und Schalter auf die Standardwerte zurücksetzen? (Erst mit „Speichern“ übernommen)'))) return;
   lobbyData = { ...lobbyDefaults };
   fillLobbyForm();
-  $('#lobby-status').textContent = 'Standardwerte eingesetzt – noch nicht gespeichert';
+  $('#lobby-status').textContent = T('Standardwerte eingesetzt – noch nicht gespeichert');
 });

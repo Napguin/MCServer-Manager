@@ -1,5 +1,7 @@
 # Minecraft-Server mit Dashboard
 
+🇬🇧 [English instructions](README.en.md)
+
 Bei der Installation wählst du eine von zwei Betriebsarten:
 
 | | **Einzelner Server** | **Netzwerk** |
@@ -50,20 +52,21 @@ apt update && apt install -y git && git clone https://github.com/Napguin/MCServe
 Ist das Repository privat, fragt `git clone` nach deinem GitHub-Namen und als Passwort nach einem **Personal Access Token** (GitHub → Settings → Developer settings → Personal access tokens, Recht „Contents: Read“).
 
 **2. Das Skript fragt nacheinander:**
-1. nach der **Betriebsart**: einzelner Server oder Netzwerk
-2. ob du die **Minecraft-EULA** akzeptierst
-3. nach dem **Admin-Passwort** fürs Dashboard (leer = zufällig erzeugt)
-4. beim einzelnen Server: nach **Name** und **Arbeitsspeicher**
-5. nach der **Domain** fürs Dashboard (leer = ohne Domain)
-6. ohne Domain: ob das Dashboard nur per **SSH-Tunnel** (sicher, empfohlen für Server im Internet) oder direkt über **http://IP:8080** erreichbar sein soll. Der direkte Weg ist unverschlüsselt und nur fürs Heimnetz gedacht.
-7. bei einer Domain: ob du den **Let's-Encrypt-Bedingungen** zustimmst, und optional nach einer E-Mail
+1. nach der **Sprache**: Deutsch oder Englisch (für Setup und Dashboard)
+2. nach der **Betriebsart**: einzelner Server oder Netzwerk
+3. ob du die **Minecraft-EULA** akzeptierst
+4. nach dem **Admin-Passwort** fürs Dashboard (leer = zufällig erzeugt)
+5. beim einzelnen Server: nach **Name** und **Arbeitsspeicher**
+6. nach der **Domain** fürs Dashboard (leer = ohne Domain)
+7. ohne Domain: ob das Dashboard nur per **SSH-Tunnel** (sicher, empfohlen für Server im Internet) oder direkt über **http://IP:8080** erreichbar sein soll. Der direkte Weg ist unverschlüsselt und nur fürs Heimnetz gedacht.
+8. bei einer Domain: ob du den **Let's-Encrypt-Bedingungen** zustimmst, und optional nach einer E-Mail
 
 Danach installiert es Docker, baut die Plugins (beim ersten Mal ein paar Minuten), richtet bei einer Domain nginx mit HTTPS ein und startet alles. Am Ende stehen die Adressen da.
 
 Ohne Rückfragen, z. B. per Skript:
 
 ```bash
-ACCEPT_EULA=yes MODE=standalone SERVER_NAME="Meine Community" SERVER_MEMORY=4G DASHBOARD_ACCESS=direct bash install.sh
+ACCEPT_EULA=yes SETUP_LANG=de MODE=standalone SERVER_NAME="Meine Community" SERVER_MEMORY=4G DASHBOARD_ACCESS=direct bash install.sh
 ```
 
 **3. Erste Schritte im Dashboard (einzelner Server):**
@@ -168,6 +171,8 @@ Hologramme, NPCs, Server-Schilder, Jump & Runs und Cosmetics. Aufstellen geht im
 - Änderungen sind nach wenigen Sekunden aktiv, ohne Neustart.
 
 ## Sprachen
+
+**Dashboard:** Deutsch oder Englisch, umschaltbar oben rechts und auf der Anmeldeseite. Dein Browser merkt sich die Wahl. Die Vorgabe änderst du mit `SETUP_LANG=en bash install.sh`.
 
 Alle Texte im Spiel gibt es auf Deutsch und Englisch: Menüs, Items, Meldungen, Admin-GUI, Scoreboard, Tab-Liste und Ban-Nachrichten. Spieler mit deutschem Minecraft sehen Deutsch, alle anderen Englisch. Die englischen Texte für Lobby und Tab bearbeitest du unter „Lobby & Tab“ über den Umschalter 🇬🇧 English.
 

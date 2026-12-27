@@ -3,7 +3,7 @@
 
 const motdForm = $('#motd-form');
 let motdIcon = '';
-let motdNetwork = 'Netzwerk';
+let motdNetwork = T('Netzwerk');
 
 const NAMED_COLORS = {
   black: '#000000', dark_blue: '#0000AA', dark_green: '#00AA00', dark_aqua: '#00AAAA', dark_red: '#AA0000',
@@ -110,7 +110,7 @@ async function loadMotd() {
   $('#motd-status').textContent = '';
   try {
     const data = await api('GET', '/api/motd');
-    motdNetwork = data.networkName || 'Netzwerk';
+    motdNetwork = data.networkName || T('Netzwerk');
     const s = data.settings;
     for (const field of motdForm.elements) {
       if (!field.name || !(field.name in s)) continue;
@@ -140,16 +140,16 @@ $('#motd-icon-input').addEventListener('change', (e) => {
     motdIcon = canvas.toDataURL('image/png');
     URL.revokeObjectURL(img.src);
     updateMotdPreview();
-    $('#motd-status').textContent = 'Neues Icon – noch nicht gespeichert';
+    $('#motd-status').textContent = T('Neues Icon – noch nicht gespeichert');
   };
-  img.onerror = () => { $('#motd-status').textContent = 'Das Bild konnte nicht gelesen werden'; };
+  img.onerror = () => { $('#motd-status').textContent = T('Das Bild konnte nicht gelesen werden'); };
   img.src = URL.createObjectURL(file);
 });
 
 $('#motd-icon-remove').addEventListener('click', () => {
   motdIcon = '';
   updateMotdPreview();
-  $('#motd-status').textContent = 'Icon entfernt – noch nicht gespeichert';
+  $('#motd-status').textContent = T('Icon entfernt – noch nicht gespeichert');
 });
 
 motdForm.addEventListener('submit', async (e) => {
@@ -165,10 +165,10 @@ motdForm.addEventListener('submit', async (e) => {
     maintenanceKick: f.maintenanceKick.value,
     icon: motdIcon,
   };
-  if (body.maintenance && !confirm('Wartungsmodus einschalten? Spieler ohne das Recht network.maintenance.bypass kommen dann nicht mehr rein (wer schon online ist, bleibt).')) return;
+  if (body.maintenance && !confirm(T('Wartungsmodus einschalten? Spieler ohne das Recht network.maintenance.bypass kommen dann nicht mehr rein (wer schon online ist, bleibt).'))) return;
   try {
     await api('PUT', '/api/motd', body);
-    $('#motd-status').textContent = 'Gespeichert ✓ – in wenigen Sekunden in der Serverliste';
+    $('#motd-status').textContent = T('Gespeichert ✓ – in wenigen Sekunden in der Serverliste');
   } catch (err) {
     $('#motd-status').textContent = err.message;
   }

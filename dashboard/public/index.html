@@ -15,6 +15,7 @@
       <input id="login-password" type="password" placeholder="Passwort" autocomplete="current-password" required autofocus>
       <button class="btn primary" type="submit">Anmelden</button>
       <p id="login-error" class="error"></p>
+      <select class="ui-lang"><option value="de">Deutsch</option><option value="en">English</option></select>
     </form>
   </section>
 
@@ -37,6 +38,7 @@
       <div class="actions">
         <button class="btn network-only" id="proxy-logs-btn">Proxy-Logs</button>
         <button class="btn network-only" id="proxy-restart-btn">Proxy neu starten</button>
+        <select class="ui-lang"><option value="de">Deutsch</option><option value="en">English</option></select>
         <button class="btn ghost" id="logout-btn">Abmelden</button>
       </div>
     </header>
@@ -541,6 +543,8 @@
     <option value="worldguard.*"></option>
   </datalist>
 
+  <script src="lang.js"></script>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
   <script src="perms.js"></script>
   <script src="lobby.js"></script>

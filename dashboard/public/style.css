@@ -196,6 +196,9 @@ legend { color: var(--muted); font-size: .9rem; padding: 0 6px; }
 .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .inline-form input, .inline-form select { width: auto; flex: 1 1 140px; margin: 0; }
 
+.ui-lang { width: auto; margin: 0; padding: 7px 10px; }
+.login-card .ui-lang { justify-self: center; }
+
 /* Rechte als Schalter */
 .feature-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .feature-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 16px; margin: 0 0 12px; }

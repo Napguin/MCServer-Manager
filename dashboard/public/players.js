@@ -4,17 +4,17 @@
 const modForm = $('#mod-form');
 let modTimer = null;
 
-const ACTION_LABELS = { kick: 'gekickt', ban: 'gebannt', unban: 'entbannt', mute: 'gemutet', unmute: 'entmutet' };
+const ACTION_LABELS = { kick: T('gekickt'), ban: T('gebannt'), unban: T('entbannt'), mute: T('gemutet'), unmute: T('entmutet') };
 
 function until(expires) {
-  if (!expires) return 'dauerhaft';
-  return `bis ${new Date(expires).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`;
+  if (!expires) return T('dauerhaft');
+  return T`bis ${new Date(expires).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })}`;
 }
 
 async function modAction(body) {
   $('#mod-error').textContent = '';
   try {
-    await api('POST', '/api/moderation', body);
+    await api('POST', '/api/moderation', { ...body, lang: UI_LANG });
     loadModeration();
   } catch (err) {
     $('#mod-error').textContent = err.message;
@@ -24,11 +24,11 @@ async function modAction(body) {
 function quickActions(player) {
   return el('div', { class: 'server-actions' },
     el('button', { class: 'btn small', onclick: () => {
-      const reason = prompt(`${player.name} kicken – Grund:`, 'Vom Team gekickt');
+      const reason = prompt(T`${player.name} kicken – Grund:`, T('Vom Team gekickt'));
       if (reason !== null) modAction({ action: 'kick', target: player.uuid, reason });
-    } }, 'Kicken'),
-    el('button', { class: 'btn small', onclick: () => fillForm(player.name, 'mute') }, 'Muten …'),
-    el('button', { class: 'btn small danger', onclick: () => fillForm(player.name, 'ban') }, 'Bannen …'));
+    } }, T('Kicken')),
+    el('button', { class: 'btn small', onclick: () => fillForm(player.name, 'mute') }, T('Muten …')),
+    el('button', { class: 'btn small danger', onclick: () => fillForm(player.name, 'ban') }, T('Bannen …')));
 }
 
 function fillForm(name, action) {
@@ -50,26 +50,26 @@ async function loadModeration() {
 
   const players = $('#mod-players');
   players.replaceChildren();
-  if (!data.players.length) players.append(el('div', { class: 'list-empty' }, 'Gerade ist niemand online.'));
+  if (!data.players.length) players.append(el('div', { class: 'list-empty' }, T('Gerade ist niemand online.')));
   for (const p of data.players) {
     players.append(el('div', { class: 'list-item' },
       el('img', { src: `https://mc-heads.net/avatar/${p.uuid}/36`, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
       el('div', { class: 'grow' },
         el('strong', {}, p.name),
-        el('small', {}, [`auf ${p.server || '?'}`, `${p.ping} ms`, p.vanished && 'unsichtbar',
-          data.mutes.some((m) => m.uuid === p.uuid) && 'gemutet'].filter(Boolean).join(' · '))),
+        el('small', {}, [T`auf ${p.server || '?'}`, `${p.ping} ms`, p.vanished && T('unsichtbar'),
+          data.mutes.some((m) => m.uuid === p.uuid) && T('gemutet')].filter(Boolean).join(' · '))),
       quickActions(p)));
   }
 
   const entryList = (container, entries, undo) => {
     container.replaceChildren();
-    if (!entries.length) container.append(el('div', { class: 'list-empty' }, 'Niemand.'));
+    if (!entries.length) container.append(el('div', { class: 'list-empty' }, T('Niemand.')));
     for (const e of entries) {
       container.append(el('div', { class: 'list-item' },
         el('div', { class: 'grow' },
           el('strong', {}, e.name),
-          el('small', {}, `${until(e.expires)} · ${e.reason} · von ${e.by}`)),
-        el('button', { class: 'btn small', onclick: () => modAction({ action: undo, target: e.uuid }) }, 'Aufheben')));
+          el('small', {}, T`${until(e.expires)} · ${e.reason} · von ${e.by}`)),
+        el('button', { class: 'btn small', onclick: () => modAction({ action: undo, target: e.uuid }) }, T('Aufheben'))));
     }
   };
   entryList($('#mod-bans'), data.bans, 'unban');
@@ -77,12 +77,12 @@ async function loadModeration() {
 
   const log = $('#mod-log');
   log.replaceChildren();
-  if (!data.log.length) log.append(el('div', { class: 'list-empty' }, 'Noch keine Einträge.'));
+  if (!data.log.length) log.append(el('div', { class: 'list-empty' }, T('Noch keine Einträge.')));
   for (const e of data.log) {
     log.append(el('div', { class: 'perm-row' },
       el('code', {}, `${e.name} ${ACTION_LABELS[e.action] ?? e.action}`),
-      el('small', { class: 'muted' }, [e.action === 'ban' || e.action === 'mute' ? until(e.expires) : '', e.reason, `von ${e.by}`,
-        new Date(e.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })].filter(Boolean).join(' · '))));
+      el('small', { class: 'muted' }, [e.action === 'ban' || e.action === 'mute' ? until(e.expires) : '', e.reason, T`von ${e.by}`,
+        new Date(e.at).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })].filter(Boolean).join(' · '))));
   }
 }
 

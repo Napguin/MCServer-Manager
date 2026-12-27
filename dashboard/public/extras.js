@@ -5,20 +5,20 @@
 let extrasData = null;
 
 const COSMETIC_NAMES = {
-  'trail.hearts': 'Herzen', 'trail.flames': 'Flammen', 'trail.notes': 'Noten', 'trail.clouds': 'Wolken',
-  'trail.snow': 'Schnee', 'trail.sparkle': 'Glitzer', 'trail.magic': 'Magie', 'trail.rainbow': 'Regenbogen',
-  'trail.souls': 'Seelenfeuer', 'trail.cherry': 'Kirschblüten',
-  'hat.glass': 'Astronaut', 'hat.tnt': 'TNT', 'hat.melon': 'Melone', 'hat.diamond': 'Diamantkopf', 'hat.gold': 'Goldkopf',
-  'hat.slime': 'Schleim', 'hat.hay': 'Strohhut', 'hat.beacon': 'Leuchtfeuer', 'hat.lantern': 'Kürbislaterne', 'hat.ice': 'Eiskopf',
-  'gadget.firework': 'Feuerwerk', 'gadget.grapple': 'Enterhaken', 'gadget.paintball': 'Paintball',
-  'gadget.confetti': 'Konfetti-Kanone', 'gadget.rocket': 'Raketenstiefel', 'gadget.pearl': 'Enderperle',
-  'pet.dog': 'Hund', 'pet.cat': 'Katze', 'pet.fox': 'Fuchs', 'pet.rabbit': 'Hase', 'pet.pig': 'Schwein',
-  'pet.chicken': 'Huhn', 'pet.bee': 'Biene', 'pet.axolotl': 'Axolotl',
+  'trail.hearts': T('Herzen'), 'trail.flames': T('Flammen'), 'trail.notes': T('Noten'), 'trail.clouds': T('Wolken'),
+  'trail.snow': T('Schnee'), 'trail.sparkle': T('Glitzer'), 'trail.magic': T('Magie'), 'trail.rainbow': T('Regenbogen'),
+  'trail.souls': T('Seelenfeuer'), 'trail.cherry': T('Kirschblüten'),
+  'hat.glass': 'Astronaut', 'hat.tnt': 'TNT', 'hat.melon': T('Melone'), 'hat.diamond': T('Diamantkopf'), 'hat.gold': T('Goldkopf'),
+  'hat.slime': T('Schleim'), 'hat.hay': T('Strohhut'), 'hat.beacon': T('Leuchtfeuer'), 'hat.lantern': T('Kürbislaterne'), 'hat.ice': T('Eiskopf'),
+  'gadget.firework': T('Feuerwerk'), 'gadget.grapple': T('Enterhaken'), 'gadget.paintball': 'Paintball',
+  'gadget.confetti': T('Konfetti-Kanone'), 'gadget.rocket': T('Raketenstiefel'), 'gadget.pearl': T('Enderperle'),
+  'pet.dog': T('Hund'), 'pet.cat': T('Katze'), 'pet.fox': T('Fuchs'), 'pet.rabbit': T('Hase'), 'pet.pig': T('Schwein'),
+  'pet.chicken': T('Huhn'), 'pet.bee': T('Biene'), 'pet.axolotl': 'Axolotl',
 };
-const CATEGORY_NAMES = { trail: 'Partikel-Spuren', hat: 'Hüte', gadget: 'Gadgets', pet: 'Haustiere' };
+const CATEGORY_NAMES = { trail: T('Partikel-Spuren'), hat: T('Hüte'), gadget: 'Gadgets', pet: T('Haustiere') };
 const ACTION_NAMES = {
-  none: 'Nichts', menu: 'Serverauswahl öffnen', cosmetics: 'Cosmetics öffnen',
-  server: 'Auf einen Server schicken', parkour: 'Zum Jump & Run teleportieren', command: 'Befehl ausführen',
+  none: T('Nichts'), menu: T('Serverauswahl öffnen'), cosmetics: T('Cosmetics öffnen'),
+  server: T('Auf einen Server schicken'), parkour: T('Zum Jump & Run teleportieren'), command: T('Befehl ausführen'),
 };
 const NPC_TYPES = ['PLAYER', 'VILLAGER', 'WANDERING_TRADER', 'IRON_GOLEM', 'SNOW_GOLEM', 'ALLAY', 'ZOMBIE', 'SKELETON',
   'CREEPER', 'ENDERMAN', 'PIGLIN', 'BLAZE', 'WITCH', 'FOX', 'CAT', 'WOLF', 'PANDA', 'POLAR_BEAR', 'AXOLOTL', 'FROG',
@@ -59,19 +59,19 @@ function select(options, value) {
 /** Eine Karte mit Kopfzeile (Name, Position) und Speichern/Löschen. */
 function itemCard(kind, id, title, location, body, collect, extraButtons = []) {
   const status = el('span', { class: 'muted small-text' });
-  const save = el('button', { class: 'btn small primary', type: 'button' }, 'Speichern');
+  const save = el('button', { class: 'btn small primary', type: 'button' }, T('Speichern'));
   save.addEventListener('click', async () => {
     try {
       await api('PUT', `/api/extras/${kind}/${encodeURIComponent(id)}`, collect());
-      status.textContent = 'Gespeichert ✓';
+      status.textContent = T('Gespeichert ✓');
       await loadExtras(false);
     } catch (err) {
       status.textContent = err.message;
     }
   });
-  const del = el('button', { class: 'btn small danger', type: 'button' }, 'Löschen');
+  const del = el('button', { class: 'btn small danger', type: 'button' }, T('Löschen'));
   del.addEventListener('click', async () => {
-    if (!confirm(`„${id}“ wirklich löschen?`)) return;
+    if (!confirm(T`„${id}“ wirklich löschen?`)) return;
     try {
       await api('DELETE', `/api/extras/${kind}/${encodeURIComponent(id)}`);
       await loadExtras(false);
@@ -93,7 +93,7 @@ function empty(text) {
 function renderHolograms() {
   const list = $('#extras-holograms');
   const entries = Object.entries(extrasData.holograms);
-  list.replaceChildren(...(entries.length ? [] : [empty('Noch keine Hologramme. Im Spiel: /holo create <name> <Text>')]));
+  list.replaceChildren(...(entries.length ? [] : [empty(T('Noch keine Hologramme. Im Spiel: /holo create <name> <Text>'))]));
   for (const [id, h] of entries) {
     const de = textArea(h.text, 4);
     const en = textArea(h.text_en, 4);
@@ -101,8 +101,8 @@ function renderHolograms() {
     const bg = checkbox(h.background);
     list.append(itemCard('holograms', id, id, where(h.location),
       el('div', { class: 'extra-body' },
-        el('div', { class: 'row' }, field('Text Deutsch', de), field('Text Englisch', en, 'leer = deutsch')),
-        el('div', { class: 'row' }, field('Größe', scale), el('div', { class: 'checks toggles' }, el('label', {}, bg, ' Dunkler Hintergrund')))),
+        el('div', { class: 'row' }, field(T('Text Deutsch'), de), field(T('Text Englisch'), en, T('leer = deutsch'))),
+        el('div', { class: 'row' }, field(T('Größe'), scale), el('div', { class: 'checks toggles' }, el('label', {}, bg, T(' Dunkler Hintergrund'))))),
       () => ({ text: de.value, text_en: en.value, scale: Number(scale.value) || 1, background: bg.checked })));
   }
 }
@@ -110,27 +110,27 @@ function renderHolograms() {
 function renderNpcs() {
   const list = $('#extras-npcs');
   const entries = Object.entries(extrasData.npcs);
-  list.replaceChildren(...(entries.length ? [] : [empty('Noch keine NPCs. Im Spiel: /npc create <name> <Spielername oder Mob>')]));
+  list.replaceChildren(...(entries.length ? [] : [empty(T('Noch keine NPCs. Im Spiel: /npc create <name> <Spielername oder Mob>'))]));
   const serverOptions = Object.fromEntries(servers.filter((s) => s.id !== 'lobby').map((s) => [s.id, `${s.name} (${s.id})`]));
   for (const [id, n] of entries) {
-    const types = Object.fromEntries(NPC_TYPES.map((t) => [t, t === 'PLAYER' ? 'Spieler (mit Skin)' : t.toLowerCase()]));
+    const types = Object.fromEntries(NPC_TYPES.map((t) => [t, t === 'PLAYER' ? T('Spieler (mit Skin)') : t.toLowerCase()]));
     if (!types[n.type]) types[n.type] = n.type.toLowerCase();
     const type = select(types, n.type);
-    const skin = textInput(n.skin, { maxlength: '16', placeholder: 'Minecraft-Name' });
+    const skin = textInput(n.skin, { maxlength: '16', placeholder: T('Minecraft-Name') });
     const name = textArea(n.name, 2);
     const nameEn = textArea(n.name_en, 2);
     const action = select(ACTION_NAMES, n.action);
     const target = textInput(n.target);
-    const serverSelect = select({ '': '– Server wählen –', ...serverOptions }, n.target);
+    const serverSelect = select({ '': T('– Server wählen –'), ...serverOptions }, n.target);
     const look = checkbox(n.look);
     const targetWrap = el('div');
-    const skinWrap = field('Skin', skin, 'Spielername');
+    const skinWrap = field('Skin', skin, T('Spielername'));
     const update = () => {
       skinWrap.classList.toggle('hidden', type.value !== 'PLAYER');
       const a = action.value;
       if (a === 'server') targetWrap.replaceChildren(field('Server', serverSelect));
-      else if (a === 'parkour') targetWrap.replaceChildren(field('Jump & Run', select(Object.fromEntries(Object.keys(extrasData.parkours).map((p) => [p, p])), target.value), ''));
-      else if (a === 'command') targetWrap.replaceChildren(field('Befehl', target, 'ohne /, wird vom Spieler ausgeführt'));
+      else if (a === 'parkour') targetWrap.replaceChildren(field(T('Jump & Run'), select(Object.fromEntries(Object.keys(extrasData.parkours).map((p) => [p, p])), target.value), ''));
+      else if (a === 'command') targetWrap.replaceChildren(field(T('Befehl'), target, T('ohne /, wird vom Spieler ausgeführt')));
       else targetWrap.replaceChildren();
     };
     type.addEventListener('change', update);
@@ -144,10 +144,10 @@ function renderNpcs() {
     };
     list.append(itemCard('npcs', id, id, where(n.location),
       el('div', { class: 'extra-body' },
-        el('div', { class: 'row' }, field('Aussehen', type), skinWrap),
-        el('div', { class: 'row' }, field('Name Deutsch', name, 'mehrere Zeilen möglich'), field('Name Englisch', nameEn, 'leer = deutsch')),
-        el('div', { class: 'row' }, field('Bei Klick', action), targetWrap),
-        el('div', { class: 'checks toggles' }, el('label', {}, look, ' Schaut Spieler in der Nähe an'))),
+        el('div', { class: 'row' }, field(T('Aussehen'), type), skinWrap),
+        el('div', { class: 'row' }, field(T('Name Deutsch'), name, T('mehrere Zeilen möglich')), field(T('Name Englisch'), nameEn, T('leer = deutsch'))),
+        el('div', { class: 'row' }, field(T('Bei Klick'), action), targetWrap),
+        el('div', { class: 'checks toggles' }, el('label', {}, look, T(' Schaut Spieler in der Nähe an')))),
       () => ({ type: type.value, skin: skin.value, name: name.value, name_en: nameEn.value, action: action.value, target: collectTarget(), look: look.checked })));
   }
 }
@@ -155,11 +155,11 @@ function renderNpcs() {
 function renderSigns() {
   const list = $('#extras-signs');
   const entries = Object.entries(extrasData.signs);
-  list.replaceChildren(...(entries.length ? [] : [empty('Noch keine Server-Schilder. Im Spiel: Schild anschauen und /serversign <server-id>')]));
+  list.replaceChildren(...(entries.length ? [] : [empty(T('Noch keine Server-Schilder. Im Spiel: Schild anschauen und /serversign <server-id>'))]));
   const serverOptions = Object.fromEntries(servers.filter((s) => s.id !== 'lobby').map((s) => [s.id, `${s.name} (${s.id})`]));
   for (const [id, s] of entries) {
-    const server = select({ ...serverOptions, ...(serverOptions[s.server] ? {} : { [s.server]: `${s.server} (gibt es nicht)` }) }, s.server);
-    list.append(itemCard('signs', id, `Schild → ${s.server}`, where(s.location),
+    const server = select({ ...serverOptions, ...(serverOptions[s.server] ? {} : { [s.server]: T`${s.server} (gibt es nicht)` }) }, s.server);
+    list.append(itemCard('signs', id, T`Schild → ${s.server}`, where(s.location),
       el('div', { class: 'extra-body' }, field('Server', server)),
       () => ({ server: server.value })));
   }
@@ -168,26 +168,26 @@ function renderSigns() {
 function renderParkours() {
   const list = $('#extras-parkours');
   const entries = Object.entries(extrasData.parkours);
-  list.replaceChildren(...(entries.length ? [] : [empty('Noch keine Jump & Runs. Im Spiel: /parkour create <name> – dann /parkour checkpoint und /parkour finish')]));
+  list.replaceChildren(...(entries.length ? [] : [empty(T('Noch keine Jump & Runs. Im Spiel: /parkour create <name> – dann /parkour checkpoint und /parkour finish'))]));
   for (const [id, p] of entries) {
     const name = textInput(p.name, { maxlength: '64' });
     const nameEn = textInput(p.name_en, { maxlength: '64' });
     const top = extrasData.top[id] ?? [];
     const table = top.length
       ? el('ol', { class: 'ranking' }, ...top.map((t) => el('li', {}, el('span', {}, t.name), el('code', {}, fmtTime(t.ms)))))
-      : empty('Noch keine Zeiten.');
-    const reset = el('button', { class: 'btn small', type: 'button' }, 'Zeiten zurücksetzen');
+      : empty(T('Noch keine Zeiten.'));
+    const reset = el('button', { class: 'btn small', type: 'button' }, T('Zeiten zurücksetzen'));
     reset.addEventListener('click', async () => {
-      if (!confirm(`Alle ${extrasData.counts[id] ?? 0} Bestzeiten von „${p.name}“ löschen?`)) return;
+      if (!confirm(T`Alle ${extrasData.counts[id] ?? 0} Bestzeiten von „${p.name}“ löschen?`)) return;
       await api('DELETE', `/api/extras/parkours/${encodeURIComponent(id)}/times`);
       await loadExtras(false);
     });
-    const info = `${p.checkpoints.length} Checkpoints · ${p.finish ? 'Ziel gesetzt' : '⚠ kein Ziel (/parkour finish)'} · ${p.leaderboard ? 'Bestenliste aufgestellt' : 'keine Bestenliste (/parkour leaderboard)'}`;
+    const info = `${p.checkpoints.length} Checkpoints · ${p.finish ? T('Ziel gesetzt') : T('⚠ kein Ziel (/parkour finish)')} · ${p.leaderboard ? T('Bestenliste aufgestellt') : T('keine Bestenliste (/parkour leaderboard)')}`;
     list.append(itemCard('parkours', id, `${p.name} (${id})`, `Start: ${where(p.start)}`,
       el('div', { class: 'extra-body' },
-        el('div', { class: 'row' }, field('Name Deutsch', name), field('Name Englisch', nameEn, 'leer = deutsch')),
+        el('div', { class: 'row' }, field(T('Name Deutsch'), name), field(T('Name Englisch'), nameEn, T('leer = deutsch'))),
         el('p', { class: 'muted small-text' }, info),
-        el('div', {}, el('strong', {}, `Bestenliste (${extrasData.counts[id] ?? 0} Spieler)`), table)),
+        el('div', {}, el('strong', {}, T`Bestenliste (${extrasData.counts[id] ?? 0} Spieler)`), table)),
       () => ({ name: name.value, name_en: nameEn.value }), [reset]));
   }
 }
@@ -210,7 +210,7 @@ function renderCosmetics() {
     });
     grid.append(el('div', { class: 'card lobby-card' }, el('h3', {}, CATEGORY_NAMES[cat] ?? cat),
       el('table', { class: 'cosmetic-table' },
-        el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'An'), el('th', {}, 'Premium'))),
+        el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, T('An')), el('th', {}, 'Premium'))),
         el('tbody', {}, ...rows))));
   }
 }
@@ -243,7 +243,7 @@ $('#cosmetics-save').addEventListener('click', async () => {
   }
   try {
     await api('PUT', '/api/extras/cosmetics', { enabled: $('#cosmetics-enabled').checked, disabled, premium });
-    $('#cosmetics-status').textContent = 'Gespeichert ✓';
+    $('#cosmetics-status').textContent = T('Gespeichert ✓');
   } catch (err) {
     $('#cosmetics-status').textContent = err.message;
   }

@@ -1,11 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { UserError } from './files.js';
-import { STANDALONE } from './mode.js';
+import { SETUP_LANG, STANDALONE } from './mode.js';
 
 // Gleiche Standardwerte wie im Lobby-Plugin (LobbySettings.defaults)
 const NETWORK_DEFAULTS = {
-  networkName: 'Mein Netzwerk',
+  networkName: SETUP_LANG === 'en' ? 'My Network' : 'Mein Netzwerk',
   welcomeTitle: '<gold><bold>Willkommen!',
   welcomeSubtitle: '<gray>Wähle mit dem Kompass einen Server',
   hologram: '<gold><bold><network></bold></gold>\n<gray>Rechtsklick auf den Kompass, um einen Server zu wählen',
@@ -39,7 +39,7 @@ const NETWORK_DEFAULTS = {
 export const LOBBY_DEFAULTS = STANDALONE
   ? {
     ...NETWORK_DEFAULTS,
-    networkName: process.env.SERVER_NAME || 'Mein Server',
+    networkName: process.env.SERVER_NAME || (SETUP_LANG === 'en' ? 'My Server' : 'Mein Server'),
     tabHeader: '\n<gold><bold><network></bold></gold>\n<green><online></green> <gray>online\n',
     tabFooter: '\n<gray>Ping: <white><ping> ms\n',
     tabHeader_en: '\n<gold><bold><network></bold></gold>\n<green><online></green> <gray>online\n',

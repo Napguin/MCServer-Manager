@@ -13,7 +13,7 @@ import { LobbySettings, LOBBY_DEFAULTS } from './lobby.js';
 import { Moderation, banMessage } from './moderation.js';
 import { MotdSettings, MOTD_DEFAULTS } from './motd.js';
 import { LobbyExtras } from './extras.js';
-import { STANDALONE, MODE, PRIMARY_ID } from './mode.js';
+import { STANDALONE, MODE, PRIMARY_ID, SETUP_LANG } from './mode.js';
 
 const config = {
   port: Number(process.env.PORT || 8080),
@@ -575,6 +575,10 @@ app.use('/api', (err, req, res, next) => {
 });
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+// Sprache aus der Installation, muss vor den übrigen Skripten da sein
+app.get('/lang.js', (req, res) => {
+  res.type('js').set('Cache-Control', 'no-store').send(`window.DEFAULT_LANG = ${JSON.stringify(SETUP_LANG)};\n`);
+});
 app.use(express.static(publicDir));
 
 // ---------------- Helfer ----------------
@@ -607,7 +611,7 @@ await extras.load();
 if (STANDALONE && !store.get(PRIMARY_ID)) {
   await store.add({
     id: PRIMARY_ID,
-    name: (process.env.SERVER_NAME || 'Mein Server').slice(0, 40),
+    name: (process.env.SERVER_NAME || (SETUP_LANG === 'en' ? 'My Server' : 'Mein Server')).slice(0, 40),
     description: '',
     icon: 'GRASS_BLOCK',
     slot: -1,
@@ -623,7 +627,7 @@ if (!STANDALONE && !store.get('lobby')) {
   await store.add({
     id: 'lobby',
     name: 'Lobby',
-    description: 'Die Lobby',
+    description: SETUP_LANG === 'en' ? 'The lobby' : 'Die Lobby',
     icon: 'NETHER_STAR',
     slot: -1,
     version: process.env.LOBBY_VERSION || 'LATEST',
