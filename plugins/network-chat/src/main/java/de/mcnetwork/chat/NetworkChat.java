@@ -64,7 +64,7 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
         saveDefaultConfig();
         chatFormat = getConfig().getString("chat-format", "<player><dark_gray> » </dark_gray><white><message></white>");
         tabList = getConfig().getBoolean("tab-list", true);
-        client = new NetworkClient(getLogger(), env("DASHBOARD_URL", "http://dashboard:8080"),
+        client = new NetworkClient(getLogger(), env("DASHBOARD_URL", "http://dashboard:8081"),
                 env("DASHBOARD_API_KEY", ""), env("NETWORK_SERVER_ID", "server"));
         standalone = env("SETUP_MODE", "network").equalsIgnoreCase("standalone");
         menus = new AdminMenus(this);
@@ -322,9 +322,51 @@ public class NetworkChat extends JavaPlugin implements Listener, PluginMessageLi
         }
     }
 
+    /**
+     * Prüft, ob der Spieler gegen das Ziel vorgehen darf: Team-Mitglieder mit gleichem oder höherem
+     * Rang sind geschützt. Klappt die Prüfung nicht, gilt nein. Danach läuft die Aktion, sonst kommt eine Meldung.
+     */
+    void ifOutranks(Player player, UUID target, String targetName, Runnable action) {
+        if (!luckPerms) { // ohne LuckPerms gibt es keine Ränge
+            action.run();
+            return;
+        }
+        LuckPermsHook.mayActOn(player.getUniqueId(), target).exceptionally(e -> {
+            getLogger().warning("Rang konnte nicht geprüft werden: " + e.getMessage());
+            return false;
+        }).thenAccept(allowed -> player.getScheduler().run(this, task -> {
+            if (allowed) action.run();
+            else player.sendMessage(MM.deserialize(Lang.t(player,
+                    "<red><white>" + MM.escapeTags(targetName) + "</white> gehört zum Team und hat mindestens deinen Rang.",
+                    "<red><white>" + MM.escapeTags(targetName) + "</white> is staff and ranks at least as high as you.")));
+        }, null));
+    }
+
+    /** Bei sich selbst ist Spielmodus und Inventar immer erlaubt. */
+    void ifOutranksOrSelf(Player player, NetworkPlayer target, Runnable action) {
+        if (player.getUniqueId().equals(target.uuid())) action.run();
+        else ifOutranks(player, target.uuid(), target.name(), action);
+    }
+
     void moderate(CommandSender sender, String action, String target, long seconds, String reason) {
+        if (!(sender instanceof Player player)) { // Konsole
+            sendModeration(sender, action, target, target, seconds, reason);
+            return;
+        }
+        client.resolve(target, Lang.german(player)).thenAccept(resolved -> {
+            if (resolved.error() != null) {
+                player.sendMessage(MM.deserialize("<red>" + MM.escapeTags(resolved.error())));
+                return;
+            }
+            // Ist nur die UUID bekannt, zeigt das Dashboard den eingegebenen Namen
+            ifOutranks(player, resolved.uuid(), resolved.name(), () ->
+                    sendModeration(player, action, resolved.uuid().toString(), resolved.name(), seconds, reason));
+        });
+    }
+
+    private void sendModeration(CommandSender sender, String action, String id, String target, long seconds, String reason) {
         boolean de = Lang.german(sender);
-        client.moderate(action, target, seconds, reason, sender.getName(), de, !sender.hasPermission("network.ban")).thenAccept(error -> {
+        client.moderate(action, id, target, seconds, reason, sender.getName(), de, !sender.hasPermission("network.ban")).thenAccept(error -> {
             if (error != null) {
                 sender.sendMessage(MM.deserialize("<red>" + MM.escapeTags(error)));
                 return;

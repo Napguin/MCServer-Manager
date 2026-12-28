@@ -3,6 +3,7 @@ import path from 'node:path';
 import Docker from 'dockerode';
 import YAML from 'yaml';
 import { ensurePlugin } from './modrinth.js';
+import * as safefs from './safefs.js';
 import { STANDALONE } from './mode.js';
 
 const IMAGE = 'itzg/minecraft-server:latest';
@@ -31,7 +32,8 @@ export function serverType(server) {
 export function containerRev(server) {
   // Lobby: 3 = Lobby-System (friedlich, kein Nether, Abenteuermodus)
   // 4 bzw. 3 = Dashboard-Zugang für alle Server (Vanish, Mutes, Admin-GUI)
-  return server.id === 'lobby' ? 4 : 3;
+  // 5 bzw. 4 = eigener Port für die Plugins, weniger Systemrechte, Speichergrenze, OPs ohne /lp
+  return server.id === 'lobby' ? 5 : 4;
 }
 
 /** EssentialsX gibt es nur für Paper/Purpur (nicht Folia/Fabric) und nicht in der Lobby. */
@@ -102,25 +104,24 @@ export class Minecraft {
     await this.ensureImage();
     const dir = this.serverDir(server.id);
     const type = server.type in SERVER_TYPES ? server.type : 'PAPER';
-    await fs.mkdir(path.join(dir, serverType(server).contentDir), { recursive: true });
+    await safefs.withDir(dir, serverType(server).contentDir, () => {}, { create: MC_UID });
 
     if (STANDALONE) await this.disableForwarding(dir);
     if (type === 'FABRIC') {
       // FabricProxy-Lite liest das Secret beim ersten Start aus dieser Datei
-      const configFile = path.join(dir, 'config', 'FabricProxy-Lite.toml');
-      if (!(await exists(configFile))) {
-        await fs.mkdir(path.dirname(configFile), { recursive: true });
-        await fs.writeFile(configFile, [
+      const configFile = 'config/FabricProxy-Lite.toml';
+      if (!(await safefs.isFile(dir, configFile))) {
+        await safefs.writeFile(dir, configFile, [
           'hackOnlineMode = true',
           'hackEarlySend = false',
           'hackMessageChain = true',
           'disconnectMessage = "Bitte verbinde dich über den Proxy."',
           `secret = "${this.forwardingSecret}"`,
           '',
-        ].join('\n'));
+        ].join('\n'), { owner: MC_UID });
       }
     }
-    await chownRecursive(dir);
+    await safefs.chownTree(dir, MC_UID);
 
     const env = [
       'EULA=TRUE',
@@ -142,6 +143,8 @@ export class Minecraft {
       `LUCKPERMS_DATA_PASSWORD=${this.dbPassword}`,
       'LUCKPERMS_MESSAGING_SERVICE=sql',
       `LUCKPERMS_SERVER=${luckpermsServerName(server.id)}`,
+      // OPs eines Servers sollen sich nicht mit /lp netzwerkweite Rollen geben können
+      'LUCKPERMS_COMMANDS_ALLOW_OP=false',
       // Für die Netzwerk-Plugins: Spielerliste, Mutes, Admin-GUI
       `DASHBOARD_URL=${this.dashboardUrl}`,
       `DASHBOARD_API_KEY=${this.apiKey}`,
@@ -186,6 +189,7 @@ export class Minecraft {
         Binds: [`${dir}:/data`],
         NetworkMode: this.network,
         RestartPolicy: { Name: 'unless-stopped' },
+        ...hardening(server.memory || '2G'),
       },
     });
     await this.store.update(server.id, { containerRev: containerRev(server) });
@@ -193,12 +197,12 @@ export class Minecraft {
 
   /** Übernommener Serverordner aus einem Netzwerk: ohne Proxy darf die Weiterleitung nicht an sein. */
   async disableForwarding(dir) {
-    const file = path.join(dir, 'config', 'paper-global.yml');
-    if (!(await exists(file))) return;
-    const doc = YAML.parseDocument(await fs.readFile(file, 'utf8'));
+    const file = 'config/paper-global.yml';
+    if (!(await safefs.isFile(dir, file))) return;
+    const doc = YAML.parseDocument(await safefs.readText(dir, file));
     if (!doc.getIn(['proxies', 'velocity', 'enabled'])) return;
     doc.setIn(['proxies', 'velocity', 'enabled'], false);
-    await fs.writeFile(file, doc.toString());
+    await safefs.writeFile(dir, file, doc.toString(), { mustExist: true });
   }
 
   async start(server) {
@@ -220,13 +224,13 @@ export class Minecraft {
     if (!server.provisioned) this.provision(server.id);
   }
 
-  /** Erstellt einen laufenden Container mit veralteten Einstellungen neu. */
+  /** Erstellt einen laufenden Container mit veralteten Einstellungen neu. Gestoppte bleiben aus und ziehen beim nächsten Start nach. */
   async upgrade(server) {
     if (server.containerRev === containerRev(server)) return false;
     const state = await this.state(server.id);
-    if (state === 'missing') return false;
+    if (state !== 'running') return false;
     console.log(`Aktualisiere Container von ${server.id} ...`);
-    if (state === 'running') await this.stop(server.id);
+    await this.stop(server.id);
     await this.start(server);
     return true;
   }
@@ -264,12 +268,8 @@ export class Minecraft {
     // Minecraft-Version offiziell noch nicht freigegeben ist)
     if (wantsEssentials(server)) {
       try {
-        const dir = path.join(this.serverDir(server.id), 'plugins');
-        const installed = await ensurePlugin(dir, 'hXiIvTyT', ['paper'], 'EssentialsX');
-        if (installed) {
-          await fs.chown(installed, MC_UID, MC_UID).catch(() => {});
-          console.log(`EssentialsX auf ${server.id} installiert.`);
-        }
+        const installed = await ensurePlugin(this.serverDir(server.id), 'hXiIvTyT', ['paper'], 'EssentialsX');
+        if (installed) console.log(`EssentialsX auf ${server.id} installiert.`);
       } catch (err) {
         console.error(`EssentialsX konnte auf ${server.id} nicht installiert werden:`, err.message);
       }
@@ -278,18 +278,15 @@ export class Minecraft {
     // installierte Kopie entfernen, sonst wäre das Plugin doppelt vorhanden.
     const manual = server.modrinth?.Vebnzrzj;
     if (manual) {
-      const dir = path.join(this.serverDir(server.id), serverType(server).contentDir);
-      await fs.rm(path.join(dir, path.basename(manual.file)), { force: true });
+      await safefs.removeFile(this.serverDir(server.id), `${serverType(server).contentDir}/${path.basename(manual.file)}`);
       const { Vebnzrzj, ...rest } = server.modrinth;
       await this.store.update(server.id, { modrinth: rest });
     }
 
     for (const jar of jars) {
-      const source = path.join(this.pluginDir, jar);
-      const target = path.join(this.serverDir(server.id), 'plugins', jar);
       try {
-        await fs.copyFile(source, target);
-        await fs.chown(target, MC_UID, MC_UID);
+        const data = await fs.readFile(path.join(this.pluginDir, jar));
+        await safefs.writeFile(this.serverDir(server.id), `plugins/${jar}`, data, { owner: MC_UID });
       } catch (err) {
         console.error(`${jar} konnte nicht nach ${server.id} kopiert werden:`, err.message);
       }
@@ -308,21 +305,22 @@ export class Minecraft {
       return;
     }
     this.provisioning.add(id);
-    const file = path.join(this.serverDir(id), 'config', 'paper-global.yml');
+    const dir = this.serverDir(id);
+    const file = 'config/paper-global.yml';
     try {
       const deadline = Date.now() + 15 * 60 * 1000;
-      while (!(await exists(file))) {
+      while (!(await safefs.isFile(dir, file))) {
         if (Date.now() > deadline) throw new Error('paper-global.yml wurde nicht erstellt');
         if (!this.store.get(id)) return; // inzwischen gelöscht
         await sleep(3000);
       }
       await sleep(5000); // Paper fertig schreiben lassen
 
-      const doc = YAML.parseDocument(await fs.readFile(file, 'utf8'));
+      const doc = YAML.parseDocument(await safefs.readText(dir, file));
       doc.setIn(['proxies', 'velocity', 'enabled'], true);
       doc.setIn(['proxies', 'velocity', 'online-mode'], true);
       doc.setIn(['proxies', 'velocity', 'secret'], this.forwardingSecret);
-      await fs.writeFile(file, doc.toString());
+      await safefs.writeFile(dir, file, doc.toString(), { mustExist: true });
 
       await this.store.update(id, { provisioned: true });
       const server = this.store.get(id);
@@ -338,7 +336,8 @@ export class Minecraft {
   /** Liest die tatsächlich laufende Minecraft-Version aus dem Server-Log (wichtig bei "LATEST"). */
   async detectVersion(id) {
     try {
-      const log = await fs.readFile(path.join(this.serverDir(id), 'logs', 'latest.log'), 'utf8');
+      // Die Zeile steht ganz am Anfang des Logs
+      const log = await safefs.readText(this.serverDir(id), 'logs/latest.log', { limit: 1024 * 1024 });
       return log.match(/Starting minecraft server version (\S+)/)?.[1] ?? null;
     } catch {
       return null;
@@ -379,22 +378,21 @@ export class Minecraft {
   }
 }
 
-async function exists(file) {
-  try {
-    await fs.access(file);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function chownRecursive(dir) {
-  await fs.chown(dir, MC_UID, MC_UID);
-  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) await chownRecursive(full);
-    else await fs.chown(full, MC_UID, MC_UID);
-  }
+/**
+ * Grenzen für die Server-Container, falls ein Plugin bösartig oder fehlerhaft ist:
+ * nur die Systemrechte, die das Image zum Start braucht (Dateien übernehmen, auf den
+ * Benutzer "minecraft" wechseln), keine neuen dazu, und eine Obergrenze für Speicher und Prozesse.
+ */
+export function hardening(memory) {
+  const heap = Number.parseInt(memory, 10) * (memory.toUpperCase().endsWith('G') ? 1024 : 1);
+  return {
+    CapDrop: ['ALL'],
+    CapAdd: ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID'],
+    SecurityOpt: ['no-new-privileges'],
+    PidsLimit: 4096,
+    // Java braucht neben dem Heap weiteren Speicher; großzügig, damit kein Server im Normalbetrieb abbricht
+    Memory: Math.round(heap * 1.5 + 1536) * 1024 * 1024,
+  };
 }
 
 function sleep(ms) {

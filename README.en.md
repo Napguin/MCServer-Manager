@@ -100,7 +100,7 @@ Everything is stored in `/opt/mcnetwork`, worlds in `/opt/mcnetwork/data/servers
 | What | Commands |
 |---|---|
 | Hologram | `/holo create <name> <text>` (`\|` = new line) |
-| NPC | `/npc create <name> <player name\|mob>`, then `/npc action <name> server <id>` |
+| NPC | `/npc create <name> <player name\|mob>`, then `/npc action <name> server <id>` (for security, commands can only be set in the dashboard) |
 | Server sign | look at a sign, `/serversign <server-id>` |
 | Parkour | `/parkour create <name>`, `/parkour checkpoint <name>`, `/parkour finish <name>`, `/parkour leaderboard <name>` |
 | Cosmetics | chest in the inventory or `/cosmetics` |
@@ -134,3 +134,12 @@ While this window is open, the dashboard is at `http://localhost:8080`. You can 
 | “LuckPerms is not reachable” | Wait 1–2 minutes on first start. Otherwise check `docker logs mc-luckperms-api` and `docker logs mc-mariadb`. |
 | Plugin build fails | Check the output of `install.sh`. |
 | Show all containers | `docker ps -a --filter name=mc-` |
+
+## Security
+
+- After 5 wrong passwords the address is locked for 10 minutes.
+- Never forward port 8080 in your router: without a domain the connection is not encrypted.
+- Whoever takes over the dashboard controls the whole machine, because it controls Docker. Use a long password (at least 12 characters).
+- Only install plugins from sources you trust. Every plugin knows the password of the shared permissions database.
+- Staff with the same or a higher role weight cannot be kicked, muted, banned or demoted. In game you can only assign roles below your own; with all permissions (`*`), also your own. Server operators can no longer use `/lp`.
+- The containers run with as few system privileges as possible, Minecraft servers also with a memory limit (configured RAM × 1.5 + 1.5 GB).

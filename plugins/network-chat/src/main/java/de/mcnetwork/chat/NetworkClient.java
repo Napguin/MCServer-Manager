@@ -241,55 +241,61 @@ final class NetworkClient {
         return post("/api/internal/maintenance", body, german);
     }
 
-    private CompletableFuture<String> post(String path, JsonObject body, boolean german) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url + path))
+    /** Ein vom Dashboard eindeutig bestimmter Spieler, oder eine Fehlermeldung. */
+    record Resolved(UUID uuid, String name, String error) {
+    }
+
+    /** Name in UUID auflösen (online, bekannte Einträge, sonst Mojang). */
+    CompletableFuture<Resolved> resolve(String target, boolean german) {
+        JsonObject body = new JsonObject();
+        body.addProperty("target", target);
+        body.addProperty("lang", german ? "de" : "en");
+        return request("/api/internal/moderation/resolve", body).thenApply(response -> {
+            if (response.statusCode() != 200) return new Resolved(null, null, error(response, german));
+            JsonObject player = gson.fromJson(response.body(), JsonObject.class);
+            return new Resolved(UUID.fromString(player.get("uuid").getAsString()), player.get("name").getAsString(), null);
+        }).exceptionally(e -> new Resolved(null, null, german ? "Dashboard nicht erreichbar" : "Dashboard not reachable"));
+    }
+
+    private CompletableFuture<HttpResponse<String>> request(String path, JsonObject body) {
+        return http.sendAsync(HttpRequest.newBuilder(URI.create(url + path))
                 .header("X-Api-Key", apiKey)
                 .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(10))
+                .timeout(Duration.ofSeconds(20))
                 .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
-                .build();
-        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(response -> {
-            if (response.statusCode() == 200) {
-                refresh();
-                return (String) null;
-            }
-            try {
-                return gson.fromJson(response.body(), JsonObject.class).get("error").getAsString();
-            } catch (RuntimeException e) {
-                return (german ? "Fehler " : "Error ") + response.statusCode();
-            }
-        }).exceptionally(error -> german ? "Dashboard nicht erreichbar" : "Dashboard not reachable");
+                .build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String error(HttpResponse<String> response, boolean german) {
+        try {
+            return gson.fromJson(response.body(), JsonObject.class).get("error").getAsString();
+        } catch (RuntimeException e) {
+            return (german ? "Fehler " : "Error ") + response.statusCode();
+        }
+    }
+
+    private CompletableFuture<String> post(String path, JsonObject body, boolean german) {
+        return request(path, body).thenApply(response -> {
+            if (response.statusCode() != 200) return error(response, german);
+            refresh();
+            return (String) null;
+        }).exceptionally(e -> german ? "Dashboard nicht erreichbar" : "Dashboard not reachable");
     }
 
     /**
      * Kick/Bann/Mute über das Dashboard (gilt im ganzen Netzwerk).
      * Liefert null bei Erfolg, sonst eine Fehlermeldung.
      */
-    CompletableFuture<String> moderate(String action, String target, long durationSeconds, String reason, String by, boolean german, boolean temporaryOnly) {
+    CompletableFuture<String> moderate(String action, String id, String name, long durationSeconds, String reason, String by, boolean german, boolean temporaryOnly) {
         JsonObject body = new JsonObject();
         body.addProperty("temporaryOnly", temporaryOnly); // Moderatoren mit network.tempban
         body.addProperty("lang", german ? "de" : "en"); // Sprache der Fehlermeldungen
         body.addProperty("action", action);
-        body.addProperty("target", target);
+        body.addProperty("target", id); // UUID, von der Konsole der Name
+        body.addProperty("name", name);
         body.addProperty("duration", durationSeconds);
         body.addProperty("reason", reason);
         body.addProperty("by", by);
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url + "/api/internal/moderation"))
-                .header("X-Api-Key", apiKey)
-                .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(10))
-                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
-                .build();
-        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(response -> {
-            if (response.statusCode() == 200) {
-                refresh();
-                return null;
-            }
-            try {
-                return gson.fromJson(response.body(), JsonObject.class).get("error").getAsString();
-            } catch (RuntimeException e) {
-                return (german ? "Fehler " : "Error ") + response.statusCode();
-            }
-        }).exceptionally(error -> german ? "Dashboard nicht erreichbar" : "Dashboard not reachable");
+        return post("/api/internal/moderation", body, german);
     }
 }

@@ -119,7 +119,7 @@ final class AdminMenus {
             menu.set(20, Menu.item(Material.GRASS_BLOCK, t(de, "<green>Spielmodus", "<green>Game mode"),
                     t(de, "<gray>Aktuell: <white>", "<gray>Current: <white>") + local.getGameMode().name().toLowerCase(),
                     t(de, "<yellow>Klicken zum Wechseln", "<yellow>Click to change")),
-                    p -> {
+                    p -> plugin.ifOutranksOrSelf(p, target, () -> {
                         GameMode next = switch (local.getGameMode()) {
                             case SURVIVAL -> GameMode.CREATIVE;
                             case CREATIVE -> GameMode.SPECTATOR;
@@ -131,12 +131,12 @@ final class AdminMenus {
                                 + "<gray> → <white>" + next.name().toLowerCase()));
                         plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, task ->
                                 p.getScheduler().run(plugin, t2 -> openPlayer(p, target), null), 2L);
-                    });
+                    }));
         }
         if (local != null && viewer.hasPermission("network.inventory")) {
             menu.set(21, Menu.item(Material.CHEST, t(de, "<gold>Inventar ansehen", "<gold>View inventory"),
                     t(de, "<gray>Inventar öffnen und bearbeiten", "<gray>Open and edit the inventory")),
-                    p -> p.openInventory(local.getInventory()));
+                    p -> plugin.ifOutranksOrSelf(p, target, () -> p.openInventory(local.getInventory())));
         }
         if (local == null && (viewer.hasPermission("network.gamemode") || viewer.hasPermission("network.inventory"))) {
             menu.set(20, Menu.item(Material.GRAY_DYE, t(de, "<dark_gray>Spielmodus / Inventar", "<dark_gray>Game mode / inventory"),
@@ -146,7 +146,7 @@ final class AdminMenus {
         if (viewer.hasPermission("network.rank")) {
             menu.set(22, Menu.item(Material.NAME_TAG, t(de, "<light_purple>Rang setzen", "<light_purple>Set rank"),
                     t(de, "<gray>Rolle aus dem Dashboard wählen", "<gray>Pick a role from the dashboard")),
-                    p -> openRanks(p, target));
+                    p -> plugin.ifOutranks(p, target.uuid(), target.name(), () -> openRanks(p, target)));
         }
         if (viewer.hasPermission("network.kick")) {
             menu.set(23, Menu.item(Material.IRON_DOOR, t(de, "<yellow>Kicken", "<yellow>Kick"),
@@ -214,8 +214,20 @@ final class AdminMenus {
             viewer.sendMessage(MM.deserialize(t(de, "<red>LuckPerms ist nicht installiert.", "<red>LuckPerms is not installed.")));
             return;
         }
+        LuckPermsHook.actor(viewer.getUniqueId()).thenAccept(own -> viewer.getScheduler().run(plugin,
+                task -> showRanks(viewer, target, own, de), null));
+    }
+
+    /** Nur Rollen unter der eigenen; wer alle Rechte hat, darf auch die eigene vergeben. */
+    private void showRanks(Player viewer, NetworkPlayer target, LuckPermsHook.Standing own, boolean de) {
         String name = MM.escapeTags(target.name());
-        List<LuckPermsHook.Rank> ranks = LuckPermsHook.ranks();
+        List<LuckPermsHook.Rank> ranks = LuckPermsHook.ranks().stream().filter(r -> LuckPermsHook.mayAssign(own, r)).toList();
+        if (ranks.isEmpty()) {
+            viewer.sendMessage(MM.deserialize(t(de,
+                    "<red>Es gibt keine Rolle unter deiner. Das Gewicht der Rollen stellst du im Dashboard unter „Rechte“ ein.",
+                    "<red>There is no role below yours. Set the weight of the roles in the dashboard under “Permissions”.")));
+            return;
+        }
         Menu menu = new Menu(Math.min(6, Math.max(2, (ranks.size() + 9) / 9 + 1)), t(de, "<dark_gray>Rang für ", "<dark_gray>Rank for ") + name);
         for (int i = 0; i < ranks.size() && i < 45; i++) {
             LuckPermsHook.Rank rank = ranks.get(i);
@@ -225,9 +237,14 @@ final class AdminMenus {
                     t(de, "<yellow>Klicken: als einzige Rolle setzen", "<yellow>Click: set as the only role")),
                     p -> {
                         p.closeInventory();
-                        LuckPermsHook.setRank(target.uuid(), rank.name()).thenRun(() -> p.sendMessage(MM.deserialize(de
-                                ? "<green>" + name + " hat jetzt den Rang <white>" + rankName
-                                : "<green>" + name + " now has the rank <white>" + rankName)));
+                        // Das Menü kann lange offen gewesen sein: Rechte und Ränge noch einmal prüfen
+                        if (!p.hasPermission("network.rank")) return;
+                        plugin.ifOutranks(p, target.uuid(), target.name(), () -> LuckPermsHook.actor(p.getUniqueId()).thenAccept(now -> {
+                            if (!LuckPermsHook.mayAssign(now, rank)) return;
+                            LuckPermsHook.setRank(target.uuid(), rank.name()).thenRun(() -> p.sendMessage(MM.deserialize(de
+                                    ? "<green>" + name + " hat jetzt den Rang <white>" + rankName
+                                    : "<green>" + name + " now has the rank <white>" + rankName)));
+                        }));
                     });
         }
         int back = menu.getInventory().getSize() - 5;

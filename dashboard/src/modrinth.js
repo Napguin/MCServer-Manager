@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
 import path from 'node:path';
-import { serverType } from './minecraft.js';
+import * as safefs from './safefs.js';
+import { MC_UID, serverType } from './minecraft.js';
 import { UserError } from './files.js';
 
 const API = 'https://api.modrinth.com/v2';
@@ -13,10 +13,10 @@ const MAX_DOWNLOAD = 100 * 1024 * 1024;
 const LUCKPERMS = 'Vebnzrzj';
 const MANAGED_BY_IMAGE = new Set([LUCKPERMS, 'P7dR8mSH', '8dI2tmqs']);
 
-/** Lädt die neueste Version eines Projekts in einen Ordner, falls noch keine Datei mit dem Präfix existiert. */
-export async function ensurePlugin(dir, projectId, loaders, filePrefix) {
-  await fs.mkdir(dir, { recursive: true });
-  const existing = (await fs.readdir(dir)).find((f) => f.toLowerCase().startsWith(filePrefix.toLowerCase()) && f.endsWith('.jar'));
+/** Lädt die neueste Version eines Projekts nach root/plugins, falls dort noch keine Datei mit dem Präfix existiert. */
+export async function ensurePlugin(root, projectId, loaders, filePrefix) {
+  const present = (await safefs.list(root, 'plugins', { create: MC_UID })).map((f) => f.name);
+  const existing = present.find((f) => f.toLowerCase().startsWith(filePrefix.toLowerCase()) && f.endsWith('.jar'));
   if (existing) return null;
   const params = new URLSearchParams({ loaders: JSON.stringify(loaders) });
   const versions = await get(`${API}/project/${projectId}/version?${params}`);
@@ -31,9 +31,9 @@ export async function ensurePlugin(dir, projectId, loaders, filePrefix) {
   if (file.hashes?.sha512 && crypto.createHash('sha512').update(buffer).digest('hex') !== file.hashes.sha512) {
     throw new Error('Prüfsumme stimmt nicht');
   }
-  const target = path.join(dir, path.basename(file.filename));
-  await fs.writeFile(target, buffer);
-  return target;
+  const name = path.basename(file.filename);
+  await safefs.writeFile(root, `plugins/${name}`, buffer, { owner: MC_UID });
+  return name;
 }
 
 export const LUCKPERMS_PROJECT = LUCKPERMS;
@@ -108,7 +108,7 @@ export async function install(files, store, serverId, projectId, gameVersion, in
   const previous = server.modrinth?.[projectId]?.file;
   const name = await files.saveContent(server, file.filename, buffer);
   if (previous && previous !== name) {
-    await fs.rm(path.join(files.contentDir(server), path.basename(previous)), { force: true });
+    await files.removeJar(server, previous);
   }
   await store.update(serverId, {
     modrinth: {

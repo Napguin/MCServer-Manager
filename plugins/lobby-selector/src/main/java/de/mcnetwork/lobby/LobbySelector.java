@@ -85,7 +85,7 @@ public class LobbySelector extends JavaPlugin implements Listener {
         hub = new HubWorld(this);
         hub.load();
         dashboard = new DashboardClient(getLogger(),
-                env("DASHBOARD_URL", getConfig().getString("dashboard-url", "http://dashboard:8080")),
+                env("DASHBOARD_URL", getConfig().getString("dashboard-url", "http://dashboard:8081")),
                 env("DASHBOARD_API_KEY", getConfig().getString("api-key", "")));
         luckPerms = getServer().getPluginManager().isPluginEnabled("LuckPerms");
 

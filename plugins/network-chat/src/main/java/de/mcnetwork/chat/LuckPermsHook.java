@@ -9,6 +9,7 @@ import net.luckperms.api.model.user.User;
 import net.luckperms.api.node.NodeType;
 import net.luckperms.api.node.types.InheritanceNode;
 import net.luckperms.api.node.types.MetaNode;
+import net.luckperms.api.query.QueryOptions;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
@@ -81,6 +82,59 @@ final class LuckPermsHook {
                 .map(g -> new Rank(g.getName(), g.getDisplayName() != null ? g.getDisplayName() : g.getName(), g.getWeight().orElse(0)))
                 .sorted(Comparator.comparingInt(Rank::weight).reversed())
                 .toList();
+    }
+
+    // ---------- Rangschutz ----------
+
+    /** Wer eins dieser Rechte hat, gehört zum Team und ist vor gleich- oder niedrigerrangigen geschützt. */
+    private static final List<String> TEAM = List.of("network.admin", "network.kick", "network.mute", "network.tempban",
+            "network.ban", "network.rank", "network.servers", "network.gamemode", "network.inventory", "lobby.admin", "luckperms.editor");
+
+    /** Rang eines Spielers: Gewicht seiner höchsten Rolle, alle Rechte (*), Mitglied des Teams. */
+    record Standing(int weight, boolean all, boolean team) {
+
+        /** Darf jemand mit diesem Rang gegen den anderen vorgehen? Mit allen Rechten auch bei gleichem Rang. */
+        boolean mayActOn(Standing other) {
+            return !other.team || (all ? weight >= other.weight : weight > other.weight);
+        }
+
+        /** Darf diese Rolle vergeben werden? Rollen ohne Gewicht, die Team-Rechte haben, sind nicht einzuordnen. */
+        boolean mayAssign(Rank rank, boolean teamRank) {
+            if (all) return rank.weight() <= weight;
+            return rank.weight() < weight && (rank.weight() > 0 || !teamRank);
+        }
+    }
+
+    /**
+     * Nur echte LuckPerms-Einträge zählen, der OP-Status eines einzelnen Servers nicht.
+     * Beim Ziel gelten auch Rechte, die es nur auf einem anderen Server hat.
+     */
+    private static Standing standing(User user, QueryOptions options) {
+        int weight = user.getInheritedGroups(options).stream().mapToInt(g -> g.getWeight().orElse(0)).max().orElse(0);
+        var permissions = user.getCachedData().getPermissionData(options);
+        boolean all = permissions.checkPermission("*").asBoolean();
+        return new Standing(weight, all, all || TEAM.stream().anyMatch(p -> permissions.checkPermission(p).asBoolean()));
+    }
+
+    static CompletableFuture<Standing> actor(UUID uuid) {
+        return api().getUserManager().loadUser(uuid)
+                .thenApply(user -> standing(user, api().getContextManager().getStaticQueryOptions()));
+    }
+
+    static CompletableFuture<Standing> target(UUID uuid) {
+        return api().getUserManager().loadUser(uuid).thenApply(user -> standing(user, QueryOptions.nonContextual()));
+    }
+
+    /** Darf der Spieler gegen das Ziel vorgehen (Kick, Mute, Bann, Rang, Inventar, Spielmodus)? */
+    static CompletableFuture<Boolean> mayActOn(UUID actor, UUID target) {
+        return actor(actor).thenCombine(target(target), Standing::mayActOn);
+    }
+
+    static boolean mayAssign(Standing actor, Rank rank) {
+        Group group = api().getGroupManager().getGroup(rank.name());
+        if (group == null) return false;
+        var permissions = group.getCachedData().getPermissionData(QueryOptions.nonContextual());
+        return actor.mayAssign(rank, TEAM.stream().anyMatch(p -> permissions.checkPermission(p).asBoolean()));
     }
 
     /** Ersetzt alle Rollen des Spielers durch genau diese eine. */

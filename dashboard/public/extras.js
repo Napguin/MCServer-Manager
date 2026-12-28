@@ -130,7 +130,7 @@ function renderNpcs() {
       const a = action.value;
       if (a === 'server') targetWrap.replaceChildren(field('Server', serverSelect));
       else if (a === 'parkour') targetWrap.replaceChildren(field(T('Jump & Run'), select(Object.fromEntries(Object.keys(extrasData.parkours).map((p) => [p, p])), target.value), ''));
-      else if (a === 'command') targetWrap.replaceChildren(field(T('Befehl'), target, T('ohne /, wird vom Spieler ausgeführt')));
+      else if (a === 'command') targetWrap.replaceChildren(field(T('Befehl'), target, T('ohne /, läuft mit den Rechten des Spielers, der klickt')));
       else targetWrap.replaceChildren();
     };
     type.addEventListener('change', update);

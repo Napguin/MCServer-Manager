@@ -97,7 +97,7 @@ public class VelocitySync {
     public VelocitySync(ProxyServer proxy, Logger logger) {
         this.proxy = proxy;
         this.logger = logger;
-        this.dashboardUrl = env("DASHBOARD_URL", "http://dashboard:8080");
+        this.dashboardUrl = env("DASHBOARD_URL", "http://dashboard:8081");
         this.apiKey = env("DASHBOARD_API_KEY", "");
         this.tab = new GlobalTab(proxy, this);
         this.motd = new Motd(this);

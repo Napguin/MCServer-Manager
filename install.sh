@@ -134,6 +134,7 @@ fi
 cd "$INSTALL_DIR"
 
 # ---------- Konfiguration (.env) ----------
+MIN_PW=12
 rand() { local s; s="$(head -c 128 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9')"; printf '%s' "${s:0:$1}"; }
 
 if [[ ! -f .env ]]; then
@@ -152,7 +153,17 @@ if [[ ! -f .env ]]; then
   admin_pw=""
   if $INTERACTIVE; then
     echo
-    read -rsp "$(L "Admin-Passwort fürs Dashboard (leer = zufällig erzeugen): " "Admin password for the dashboard (empty = generate one): ")" admin_pw; echo
+    while true; do
+      read -rsp "$(L "Admin-Passwort fürs Dashboard, mindestens $MIN_PW Zeichen (leer = zufällig erzeugen): " "Admin password for the dashboard, at least $MIN_PW characters (empty = generate one): ")" admin_pw; echo
+      [[ -n "$admin_pw" ]] || break
+      if (( ${#admin_pw} < MIN_PW )); then
+        yellow "$(L "Zu kurz, bitte mindestens $MIN_PW Zeichen." "Too short, please use at least $MIN_PW characters.")"
+      elif [[ ! "$admin_pw" =~ ^[A-Za-z0-9._,+=@%:/!?*^-]+$ ]]; then
+        yellow "$(L "Bitte nur Buchstaben ohne Umlaute, Zahlen und diese Zeichen: . _ , + = @ % : / ! ? * ^ -" "Please use only letters, digits and these characters: . _ , + = @ % : / ! ? * ^ -")"
+      else
+        break
+      fi
+    done
   fi
   if [[ -z "$admin_pw" ]]; then
     admin_pw="$(rand 20)"
@@ -182,7 +193,8 @@ if [[ ! -f .env ]]; then
     fi
   fi
 
-  cat > .env <<EOF
+  # Von Anfang an nur für root lesbar
+  (umask 077; cat > .env) <<EOF
 # Wird von install.sh erzeugt. Diese Datei geheim halten!
 DATA_DIR=$DATA_DIR
 DASHBOARD_PORT=8080
@@ -266,6 +278,7 @@ mkdir -p "$DATA_DIR/servers" "$DATA_DIR/dashboard" build
 if ! $STANDALONE; then
   mkdir -p "$DATA_DIR/velocity/plugins"
   [[ -f "$DATA_DIR/velocity/velocity.toml" ]] || cp velocity/velocity.toml "$DATA_DIR/velocity/velocity.toml"
+  rm -f "$DATA_DIR/velocity/forwarding.secret"
   printf '%s' "$FORWARDING_SECRET" > "$DATA_DIR/velocity/forwarding.secret"
 fi
 
@@ -282,7 +295,7 @@ for plugin in "${plugins[@]}"; do
   cp "$INSTALL_DIR/plugins/$plugin/build/libs/$plugin.jar" build/
 done
 if ! $STANDALONE; then
-  cp build/velocity-sync.jar "$DATA_DIR/velocity/plugins/"
+  cp --remove-destination build/velocity-sync.jar "$DATA_DIR/velocity/plugins/"
   chown -R 1000:1000 "$DATA_DIR/velocity"
 fi
 chown -R 1000:1000 "$DATA_DIR/servers"
@@ -345,6 +358,12 @@ NGINX
 fi
 if $HTTPS; then
   sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=true/" .env
+  if [[ "$DASHBOARD_BIND" == 0.0.0.0 ]]; then
+    # Anmelden klappt jetzt nur noch über HTTPS, der unverschlüsselte Zugang wird geschlossen
+    sed -i '/^DASHBOARD_BIND=/d' .env
+    DASHBOARD_BIND=""
+    yellow "$(L "Das Dashboard ist jetzt über HTTPS erreichbar, http://IP:8080 wurde geschlossen." "The dashboard is now reachable over HTTPS, http://IP:8080 has been closed.")"
+  fi
 fi
 
 # Firewall (falls ufw aktiv ist): Minecraft und Web freigeben
@@ -362,7 +381,12 @@ PRIMARY_WAS_RUNNING=false
 if is_running "$PRIMARY"; then PRIMARY_WAS_RUNNING=true; fi
 
 green "$(L "Starte alle Dienste ..." "Starting all services ...")"
-docker compose up -d --build
+docker compose build
+# Bei einem Update den Hauptserver vorher stoppen: Das Dashboard tauscht beim Start die Plugins aus
+# und startet ihn wieder. So muss es nur einmal starten und wird nicht mitten in der Arbeit unterbrochen.
+if $PRIMARY_WAS_RUNNING; then docker stop -t 60 "$PRIMARY" >/dev/null; fi
+dashboard_before="$(docker inspect -f '{{.State.StartedAt}}' mc-dashboard 2>/dev/null || true)"
+docker compose up -d
 
 # Docker hinterlässt beim Neuerstellen manchmal einen Namen wie "abc123_mc-dashboard"
 fix_name() {
@@ -374,13 +398,19 @@ fix_name() {
 }
 fix_name mc-dashboard
 
-# Bei einem Update: Proxy und Lobby (bzw. den Einzelserver) neu starten, damit die neuen Plugins geladen werden
+# Bei einem Update: Proxy neu starten, damit das neue Plugin geladen wird
 if $PROXY_WAS_RUNNING; then
   docker restart mc-velocity >/dev/null
 fi
-if $PRIMARY_WAS_RUNNING && is_running "$PRIMARY"; then
-  docker stop -t 60 "$PRIMARY" >/dev/null
+# Hat sich am Dashboard nichts geändert, lief es einfach weiter – dann startet es den Hauptserver erst nach einem Neustart
+if $PRIMARY_WAS_RUNNING && [[ "$(docker inspect -f '{{.State.StartedAt}}' mc-dashboard 2>/dev/null || true)" == "$dashboard_before" ]]; then
   docker restart mc-dashboard >/dev/null
+fi
+
+if ! $FIRST_INSTALL && (( ${#ADMIN_PASSWORD} < MIN_PW )); then
+  echo
+  yellow "$(L "Dein Dashboard-Passwort hat nur ${#ADMIN_PASSWORD} Zeichen. Besser sind mindestens $MIN_PW: ADMIN_PASSWORD in $INSTALL_DIR/.env ändern," "Your dashboard password has only ${#ADMIN_PASSWORD} characters. At least $MIN_PW are better: change ADMIN_PASSWORD in $INSTALL_DIR/.env,")"
+  yellow "$(L "danach: cd $INSTALL_DIR && docker compose up -d dashboard" "then run: cd $INSTALL_DIR && docker compose up -d dashboard")"
 fi
 
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"

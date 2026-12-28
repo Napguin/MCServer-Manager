@@ -3,7 +3,7 @@
 
 # Dashboard-Adresse und API-Key kommen normalerweise aus den Umgebungsvariablen
 # DASHBOARD_URL und DASHBOARD_API_KEY (setzt das Dashboard automatisch).
-dashboard-url: "http://dashboard:8080"
+dashboard-url: "http://dashboard:8081"
 api-key: ""
 
 selector:

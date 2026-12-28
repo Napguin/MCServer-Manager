@@ -150,8 +150,8 @@ final class ExtrasCommands {
         }
         if (args.length < 2) {
             player.sendMessage(MM.deserialize(Lang.t(player,
-                    "<gold>NPCs:\n<yellow>/npc create <name> <Spielername|Mob> <gray>– z. B. <white>Notch<gray> oder <white>villager\n<yellow>/npc name <name> <Text> · /npc name_en <name> <Text>\n<yellow>/npc action <name> server <id> <gray>| <yellow>menu <gray>| <yellow>cosmetics <gray>| <yellow>parkour <id> <gray>| <yellow>command <Befehl> <gray>| <yellow>none\n<yellow>/npc skin <name> <Spielername> · /npc type <name> <Mob|player>\n<yellow>/npc look <name> on|off · /npc movehere <name> · /npc delete <name> · /npc list\n<gray>Mit <white>|<gray> trennst du Zeilen im Namen.",
-                    "<gold>NPCs:\n<yellow>/npc create <name> <player name|mob> <gray>– e.g. <white>Notch<gray> or <white>villager\n<yellow>/npc name <name> <text> · /npc name_en <name> <text>\n<yellow>/npc action <name> server <id> <gray>| <yellow>menu <gray>| <yellow>cosmetics <gray>| <yellow>parkour <id> <gray>| <yellow>command <command> <gray>| <yellow>none\n<yellow>/npc skin <name> <player name> · /npc type <name> <mob|player>\n<yellow>/npc look <name> on|off · /npc movehere <name> · /npc delete <name> · /npc list\n<gray>Use <white>|<gray> to separate lines in the name.")));
+                    "<gold>NPCs:\n<yellow>/npc create <name> <Spielername|Mob> <gray>– z. B. <white>Notch<gray> oder <white>villager\n<yellow>/npc name <name> <Text> · /npc name_en <name> <Text>\n<yellow>/npc action <name> server <id> <gray>| <yellow>menu <gray>| <yellow>cosmetics <gray>| <yellow>parkour <id> <gray>| <yellow>none\n<yellow>/npc skin <name> <Spielername> · /npc type <name> <Mob|player>\n<yellow>/npc look <name> on|off · /npc movehere <name> · /npc delete <name> · /npc list\n<gray>Mit <white>|<gray> trennst du Zeilen im Namen.",
+                    "<gold>NPCs:\n<yellow>/npc create <name> <player name|mob> <gray>– e.g. <white>Notch<gray> or <white>villager\n<yellow>/npc name <name> <text> · /npc name_en <name> <text>\n<yellow>/npc action <name> server <id> <gray>| <yellow>menu <gray>| <yellow>cosmetics <gray>| <yellow>parkour <id> <gray>| <yellow>none\n<yellow>/npc skin <name> <player name> · /npc type <name> <mob|player>\n<yellow>/npc look <name> on|off · /npc movehere <name> · /npc delete <name> · /npc list\n<gray>Use <white>|<gray> to separate lines in the name.")));
             return true;
         }
         String id = args[1].toLowerCase(Locale.ROOT);
@@ -193,8 +193,14 @@ final class ExtrasCommands {
                 if (args.length < 3) return false;
                 String action = args[2].toLowerCase(Locale.ROOT);
                 String target = args.length > 3 ? String.join(" ", Arrays.copyOfRange(args, 3, args.length)) : "";
-                if (!List.of("none", "menu", "cosmetics", "server", "parkour", "command").contains(action)) return false;
-                if ((action.equals("server") || action.equals("parkour") || action.equals("command")) && target.isBlank()) {
+                if (action.equals("command")) {
+                    // Der Befehl läuft mit den Rechten des Spielers, der klickt – auch des Owners
+                    msg(player, "<red>Befehle für NPCs legst du aus Sicherheitsgründen nur im Dashboard fest, unter <white>Lobby-Extras",
+                            "<red>For security, commands for NPCs can only be set in the dashboard, under <white>Lobby extras");
+                    return true;
+                }
+                if (!List.of("none", "menu", "cosmetics", "server", "parkour").contains(action)) return false;
+                if ((action.equals("server") || action.equals("parkour")) && target.isBlank()) {
                     msg(player, "<red>Bitte noch angeben, wohin: z. B. <white>/npc action " + id + " server survival",
                             "<red>Please add a target, e.g. <white>/npc action " + id + " server survival");
                     return true;
@@ -287,7 +293,7 @@ final class ExtrasCommands {
                 case 1 -> List.of("create", "name", "name_en", "action", "skin", "type", "look", "movehere", "delete", "list");
                 case 2 -> ids("npcs");
                 case 3 -> switch (args[0].toLowerCase(Locale.ROOT)) {
-                    case "action" -> List.of("server", "menu", "cosmetics", "parkour", "command", "none");
+                    case "action" -> List.of("server", "menu", "cosmetics", "parkour", "none");
                     case "type", "create" -> livingTypes();
                     case "look" -> List.of("on", "off");
                     default -> List.of();

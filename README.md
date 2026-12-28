@@ -57,7 +57,7 @@ Ist das Repository privat, fragt `git clone` nach deinem GitHub-Namen und als Pa
 1. nach der **Sprache**: Deutsch oder Englisch (für Setup und Dashboard)
 2. nach der **Betriebsart**: einzelner Server oder Netzwerk
 3. ob du die **Minecraft-EULA** akzeptierst
-4. nach dem **Admin-Passwort** fürs Dashboard (leer = zufällig erzeugt)
+4. nach dem **Admin-Passwort** fürs Dashboard, mindestens 12 Zeichen (leer = zufällig erzeugt)
 5. beim einzelnen Server: nach **Name** und **Arbeitsspeicher**
 6. nach der **Domain** fürs Dashboard (leer = ohne Domain)
 7. ohne Domain: ob das Dashboard nur per **SSH-Tunnel** (sicher, empfohlen für Server im Internet) oder direkt über **http://IP:8080** erreichbar sein soll. Der direkte Weg ist unverschlüsselt und nur fürs Heimnetz gedacht.
@@ -152,7 +152,7 @@ Hologramme, NPCs, Server-Schilder, Jump & Runs und Cosmetics. Aufstellen geht im
 | Was | Befehle im Spiel |
 |---|---|
 | Hologramm | `/holo create <name> <Text>` (`\|` = neue Zeile), `/holo text`, `/holo text_en`, `/holo addline`, `/holo movehere`, `/holo scale`, `/holo background on\|off`, `/holo delete`, `/holo list` |
-| NPC | `/npc create <name> <Spielername\|Mob>` – mit Skin (z. B. `Notch`) oder als Mob (z. B. `villager`); `/npc action <name> server <id>` \| `menu` \| `cosmetics` \| `parkour <id>` \| `command <Befehl>` \| `none`; `/npc name`, `/npc name_en`, `/npc skin`, `/npc type`, `/npc look on\|off`, `/npc movehere`, `/npc delete` |
+| NPC | `/npc create <name> <Spielername\|Mob>` – mit Skin (z. B. `Notch`) oder als Mob (z. B. `villager`); `/npc action <name> server <id>` \| `menu` \| `cosmetics` \| `parkour <id>` \| `none` (einen Befehl legst du aus Sicherheitsgründen nur im Dashboard fest); `/npc name`, `/npc name_en`, `/npc skin`, `/npc type`, `/npc look on\|off`, `/npc movehere`, `/npc delete` |
 | Server-Schild | Schild anschauen, `/serversign <server-id>` – zeigt Status und Spielerzahl, Rechtsklick verbindet; `/serversign remove` |
 | Jump & Run | `/parkour create <name> [Anzeigename]` (Start), `/parkour checkpoint <name>`, `/parkour undo <name>`, `/parkour finish <name>`, `/parkour leaderboard <name>`, `/parkour delete <name>`. Druckplatten werden automatisch gelegt. Spieler: `/parkour leave`, `/parkour list`, `/parkour tp <name>` |
 | Cosmetics | Truhe im Inventar oder `/cosmetics`: Partikel-Spuren, Hüte, Gadgets (Feuerwerk, Enterhaken, Paintball, Konfetti, Raketenstiefel, Enderperle) und Haustiere |
@@ -195,6 +195,8 @@ Alle Texte im Spiel gibt es auf Deutsch und Englisch: Menüs, Items, Meldungen, 
 **Geschützte Server:** Beim Anlegen oder unter „Bearbeiten“ kannst du einen Server als „geschützt“ markieren. Dann darf ihn nur betreten, wer das Recht `network.server.<id>` hat (z. B. `network.server.survival`). Der Proxy prüft das bei jedem Wechsel, auch bei `/server` oder über das Admin-Menü. Im Kompass-Menü sehen Spieler ohne Recht den Server mit Schloss und „Kein Zugang“. Die Lobby ist immer offen.
 
 Die nötigen Rechte heißen `network.admin`, `network.vanish`, `network.vanish.see`, `network.kick`, `network.mute`, `network.tempban` (höchstens 30 Tage), `network.ban` (ohne Grenze, auch entbannen), `network.gamemode`, `network.inventory` und `network.rank`. Alle lassen sich auf der Seite „Rechte“ pro Rolle ein- und ausschalten. Admin und Owner haben automatisch alle (`*`).
+
+**Rangschutz:** Team-Mitglieder mit gleichem oder höherem Gewicht kann man weder kicken, muten, bannen noch umstufen. Rollen vergeben geht im Spiel nur unterhalb der eigenen. Wer alle Rechte (`*`) hat, darf das auch bei gleichem Gewicht. OPs eines Servers können `/lp` nicht mehr benutzen, Rollen vergibst du im Dashboard.
 
 ## Rechte, Rollen und Prefixe (Seite „Rechte“)
 
@@ -250,6 +252,14 @@ Solange das Fenster offen ist, erreichst du das Dashboard unter `http://localhos
 - **Admin-Passwort ändern:** in `/opt/mcnetwork/.env` anpassen, dann `cd /opt/mcnetwork && docker compose up -d dashboard`.
 - **Velocity-Einstellungen:** `/opt/mcnetwork/data/velocity/velocity.toml`, danach im Dashboard „Proxy neu starten“.
 - **Kompass-Item und GUI-Titel:** `/opt/mcnetwork/data/servers/lobby/plugins/LobbySelector/config.yml`.
+
+## Sicherheit
+
+- Nach 5 falschen Passwörtern ist die Adresse 10 Minuten gesperrt.
+- Port 8080 nie im Router freigeben: Ohne Domain ist die Verbindung unverschlüsselt.
+- Wer das Dashboard übernimmt, kontrolliert die ganze Maschine, denn es steuert Docker. Nimm ein langes Passwort.
+- Installiere nur Plugins aus Quellen, denen du vertraust. Jedes Plugin kennt das Passwort der gemeinsamen Rechte-Datenbank.
+- Die Container laufen mit möglichst wenigen Systemrechten, Minecraft-Server zusätzlich mit einer Speichergrenze (eingestellter RAM × 1,5 + 1,5 GB).
 
 ## Velocity statt BungeeCord?
 

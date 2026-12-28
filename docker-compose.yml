@@ -8,6 +8,14 @@ x-luckperms: &luckperms
   LUCKPERMS_DATA_PASSWORD: ${DB_PASSWORD}
   LUCKPERMS_MESSAGING_SERVICE: sql
 
+# Container bekommen nur die Systemrechte, die ihr Image zum Start braucht
+# (Dateien übernehmen und auf einen normalen Benutzer wechseln)
+x-hardening: &hardening
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 2048
+
 services:
   # Der Proxy: einziger Minecraft-Port, der nach außen offen ist.
   # Nur in der Betriebsart "Netzwerk" (COMPOSE_PROFILES in .env); beim Einzelserver
@@ -17,13 +25,14 @@ services:
     image: itzg/mc-proxy:java25
     container_name: mc-velocity
     restart: unless-stopped
+    <<: *hardening
     environment:
       <<: *luckperms
       LUCKPERMS_SERVER: proxy
       TYPE: VELOCITY
       MEMORY: 512m
       TZ: Europe/Berlin
-      DASHBOARD_URL: http://dashboard:8080
+      DASHBOARD_URL: http://dashboard:8081
       DASHBOARD_API_KEY: ${DASHBOARD_API_KEY}
     volumes:
       - ${DATA_DIR}/velocity:/server
@@ -41,11 +50,14 @@ services:
     build: ./dashboard
     container_name: mc-dashboard
     restart: unless-stopped
+    <<: *hardening
+    read_only: true
+    tmpfs: [/tmp]
     env_file: .env
     environment:
       DOCKER_NETWORK: mcnetwork
       PLUGIN_DIR: /opt/mcnetwork/build
-      INTERNAL_URL: http://dashboard:8080
+      INTERNAL_URL: http://dashboard:8081
       LUCKPERMS_API_URL: http://luckperms-api:8080
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -54,6 +66,7 @@ services:
       - ./build:/opt/mcnetwork/build:ro
     ports:
       # Nur lokal: von außen läuft das Dashboard über nginx mit HTTPS (oder per SSH-Tunnel)
+      # Port 8081 (Schnittstelle für die Plugins) bleibt absichtlich im Docker-Netzwerk
       - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8080}:8080"
     networks: [mcnetwork]
 
@@ -62,6 +75,7 @@ services:
     image: mariadb:11
     container_name: mc-mariadb
     restart: unless-stopped
+    <<: *hardening
     environment:
       MARIADB_DATABASE: luckperms
       MARIADB_USER: luckperms
@@ -83,6 +97,7 @@ services:
     image: ghcr.io/luckperms/rest-api:latest
     container_name: mc-luckperms-api
     restart: unless-stopped
+    <<: *hardening
     environment:
       <<: *luckperms
       LUCKPERMS_SERVER: dashboard

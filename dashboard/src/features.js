@@ -46,7 +46,7 @@ const FEATURES = [
   { id: 'servers', group: 'Verwaltung', label: 'Server steuern', hint: '/admin server: starten, stoppen, Wartung', keys: ['network.servers'] },
   { id: 'lobbybuild', group: 'Verwaltung', label: 'Lobby umbauen', hint: '/build', keys: ['lobby.build'], only: 'network' },
   { id: 'lobbyadmin', group: 'Verwaltung', label: 'Lobby einrichten', hint: 'NPCs, Hologramme, Schilder, Jump & Run', keys: ['lobby.admin'], only: 'network' },
-  { id: 'rank', group: 'Verwaltung', label: 'Rollen vergeben', hint: 'im Admin-Menü, auch Admin und Owner!', keys: ['network.rank'], danger: true },
+  { id: 'rank', group: 'Verwaltung', label: 'Rollen vergeben', hint: 'im Admin-Menü, nur Rollen unter der eigenen', keys: ['network.rank'], danger: true },
   { id: 'all', group: 'Verwaltung', label: 'Alle Rechte', hint: 'nur für Leute, denen du voll vertraust', keys: ['*'], danger: true },
 ];
 

@@ -80,9 +80,11 @@ export class Moderation {
    * duration in Sekunden, 0 = dauerhaft.
    */
   /** lang = 'en' für englische Fehlermeldungen (Befehle von Spielern mit englischem Minecraft). */
-  async apply({ action, target, duration, reason, by, lang, temporaryOnly }) {
+  async apply({ action, target, name, duration, reason, by, lang, temporaryOnly }) {
     const t = (de, en) => (lang === 'en' ? en : de);
     const player = await this.resolve(target, t);
+    // Das Plugin schickt die UUID (dafür hat es den Rang geprüft) und den Namen zum Anzeigen dazu
+    if (UUID_RE.test(player.name) && /^[A-Za-z0-9_]{1,16}$/.test(name ?? '')) player.name = name;
     const seconds = Math.min(Math.max(Number(duration) || 0, 0), MAX_DURATION);
     const entry = {
       id: crypto.randomUUID(),

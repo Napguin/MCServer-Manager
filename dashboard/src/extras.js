@@ -140,7 +140,7 @@ export class LobbyExtras {
   }
 
   static checkId(id) {
-    if (!ID.test(id)) throw new UserError('Name: nur a–z, 0–9, _ und - (max. 32 Zeichen)');
+    if (!ID.test(id) || id.startsWith('__')) throw new UserError('Name: nur a–z, 0–9, _ und - (max. 32 Zeichen)');
   }
 
   /** Vom Plugin: ganzen Eintrag anlegen/ersetzen oder löschen (data = null). */
@@ -152,10 +152,22 @@ export class LobbyExtras {
       if (kind === 'parkours') delete this.data.times[id];
     } else {
       if (!this.data[kind][id] && Object.keys(this.data[kind]).length >= 200) throw new UserError('Zu viele Einträge');
-      this.data[kind][id] = CLEAN[kind](data);
+      const next = CLEAN[kind](data);
+      if (kind === 'npcs') LobbyExtras.checkCommand(this.data.npcs[id], next);
+      this.data[kind][id] = next;
     }
     await this.save();
     return this.data[kind][id] ?? null;
+  }
+
+  /**
+   * Befehle von NPCs laufen mit den Rechten des Spielers, der klickt – auch des Owners.
+   * Deshalb legt man sie nur im Dashboard fest; im Spiel darf ein vorhandener Befehl nur unverändert bleiben.
+   */
+  static checkCommand(current, next) {
+    if (next.action !== 'command') return;
+    if (current?.action === 'command' && current.target === next.target) return;
+    throw new UserError('Befehle für NPCs kann man nur im Dashboard festlegen (Lobby-Extras)', 403);
   }
 
   /** Vom Dashboard: nur Texte und Einstellungen ändern. */

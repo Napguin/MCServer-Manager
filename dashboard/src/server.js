@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import session from 'express-session';
 import { Store } from './store.js';
-import { chown } from 'node:fs/promises';
-import { Minecraft, SERVER_TYPES, serverType, MC_UID, luckpermsServerName } from './minecraft.js';
+import { Minecraft, SERVER_TYPES, serverType, luckpermsServerName } from './minecraft.js';
 import { ServerFiles, UserError } from './files.js';
 import * as modrinth from './modrinth.js';
 import { LuckPerms, permissionsRouter } from './luckperms.js';
@@ -13,10 +12,15 @@ import { LobbySettings, LOBBY_DEFAULTS } from './lobby.js';
 import { Moderation, banMessage } from './moderation.js';
 import { MotdSettings, MOTD_DEFAULTS } from './motd.js';
 import { LobbyExtras } from './extras.js';
+import { LoginLimit, sameOriginOnly, securityHeaders } from './security.js';
 import { STANDALONE, MODE, PRIMARY_ID, SETUP_LANG } from './mode.js';
 
 const config = {
   port: Number(process.env.PORT || 8080),
+  // Schnittstelle für die Plugins: nur im Docker-Netzwerk erreichbar, wird nie nach außen freigegeben
+  internalPort: Number(process.env.INTERNAL_PORT || 8081),
+  // Ohne Domain direkt über http://IP:8080 offen: dann steht kein nginx davor
+  direct: process.env.DASHBOARD_BIND === '0.0.0.0',
   adminPassword: required('ADMIN_PASSWORD'),
   sessionSecret: required('SESSION_SECRET'),
   apiKey: required('DASHBOARD_API_KEY'),
@@ -24,7 +28,7 @@ const config = {
   dataDir: process.env.DATA_DIR || '/opt/mcnetwork/data',
   pluginDir: process.env.PLUGIN_DIR || '/opt/mcnetwork/build',
   network: process.env.DOCKER_NETWORK || 'mcnetwork',
-  internalUrl: process.env.INTERNAL_URL || 'http://dashboard:8080',
+  internalUrl: process.env.INTERNAL_URL || 'http://dashboard:8081',
   cookieSecure: process.env.COOKIE_SECURE === 'true',
   dbPassword: required('DB_PASSWORD'),
   lpApiUrl: process.env.LUCKPERMS_API_URL || 'http://luckperms-api:8080',
@@ -117,15 +121,22 @@ async function allWithStatus() {
 // ---------------- App ----------------
 
 const app = express();
-app.set('trust proxy', 1);
+// X-Forwarded-For nur glauben, wenn das Dashboard nur über nginx bzw. den SSH-Tunnel erreichbar ist.
+// Sonst könnte jeder eine andere Absender-IP vortäuschen und die Anmelde-Sperre umgehen.
+app.set('trust proxy', config.direct ? false : 1);
 app.disable('x-powered-by');
-app.use(express.json({ limit: '100kb' }));
-app.use((req, res, next) => {
-  res.set('X-Frame-Options', 'DENY');
-  res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Referrer-Policy', 'same-origin');
+app.use(securityHeaders(config.cookieSecure));
+app.use('/api', sameOriginOnly, (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
   next();
 });
+app.use(express.json({ limit: '100kb' }));
+
+// Eigener Port für die Plugins, siehe config.internalPort
+const internal = express();
+internal.disable('x-powered-by');
+internal.use(requireApiKey);
+internal.use(express.json({ limit: '1mb' }));
 
 // ----- Interne API für die Plugins (geschützt per API-Key) -----
 
@@ -134,7 +145,7 @@ function requireApiKey(req, res, next) {
   next();
 }
 
-app.get('/api/internal/servers', requireApiKey, async (req, res) => {
+internal.get('/api/internal/servers', async (req, res) => {
   const servers = await allWithStatus();
   res.json({
     servers: servers.map((s) => ({
@@ -174,7 +185,7 @@ app.get('/api/internal/servers', requireApiKey, async (req, res) => {
 
 // ----- Server-Verwaltung aus dem Spiel (Admin-GUI, Recht prüft das Plugin) -----
 
-app.post('/api/internal/servers/:id/:action', requireApiKey, async (req, res) => {
+internal.post('/api/internal/servers/:id/:action', async (req, res) => {
   const server = store.get(req.params.id);
   const de = req.body?.lang !== 'en';
   if (!server) throw new UserError(de ? 'Server nicht gefunden' : 'Server not found', 404);
@@ -199,17 +210,17 @@ app.post('/api/internal/servers/:id/:action', requireApiKey, async (req, res) =>
   res.json({ ok: true });
 });
 
-app.post('/api/internal/maintenance', requireApiKey, async (req, res) => {
+internal.post('/api/internal/maintenance', async (req, res) => {
   await motdSettings.update({ maintenance: !!req.body?.enabled });
   console.log(`${String(req.body?.by ?? '?').slice(0, 32)} (im Spiel): Wartungsmodus ${req.body?.enabled ? 'an' : 'aus'}`);
   res.json({ ok: true });
 });
 
-app.get('/api/internal/motd', requireApiKey, (req, res) => {
+internal.get('/api/internal/motd', (req, res) => {
   res.json({ version: motdSettings.version, ...motdSettings.get() });
 });
 
-app.post('/api/internal/status', requireApiKey, (req, res) => {
+internal.post('/api/internal/status', (req, res) => {
   const servers = req.body?.servers;
   if (servers && typeof servers === 'object') {
     liveStatus = {
@@ -224,7 +235,7 @@ app.post('/api/internal/status', requireApiKey, (req, res) => {
 });
 
 // Lobby-Extras aus dem Spiel anlegen, verschieben oder löschen (Recht lobby.admin prüft das Plugin)
-app.post('/api/internal/extras', requireApiKey, async (req, res) => {
+internal.post('/api/internal/extras', async (req, res) => {
   const { kind, id, data = null, by } = req.body ?? {};
   const saved = await extras.put(kind, String(id ?? ''), data);
   console.log(`${String(by ?? '?').slice(0, 32)} (im Spiel): ${kind}/${id} ${saved ? 'gespeichert' : 'gelöscht'}`);
@@ -232,13 +243,19 @@ app.post('/api/internal/extras', requireApiKey, async (req, res) => {
 });
 
 // Ziel eines Jump & Runs erreicht
-app.post('/api/internal/parkour/time', requireApiKey, async (req, res) => {
+internal.post('/api/internal/parkour/time', async (req, res) => {
   const result = await extras.submitTime(req.body ?? {});
   res.json({ ...result, leaderboard: extras.ranking(req.body.parkour).slice(0, 10).map(({ name, ms }) => ({ name, ms })) });
 });
 
+// Spieler eindeutig bestimmen: Das Plugin prüft damit den Rang, bevor es die Aktion schickt
+internal.post('/api/internal/moderation/resolve', async (req, res) => {
+  const lang = req.body?.lang;
+  res.json(await moderation.resolve(req.body?.target, (de, en) => (lang === 'en' ? en : de)));
+});
+
 // Moderation aus dem Spiel (Admin-GUI und Befehle auf den Servern)
-app.post('/api/internal/moderation', requireApiKey, async (req, res) => {
+internal.post('/api/internal/moderation', async (req, res) => {
   res.json(await moderation.apply(req.body ?? {}));
 });
 
@@ -254,20 +271,17 @@ app.use(
   }),
 );
 
-const failedLogins = new Map(); // ip -> { count, until }
+const loginLimit = new LoginLimit();
 
 app.post('/api/login', (req, res) => {
-  const ip = req.ip;
-  const entry = failedLogins.get(ip);
-  if (entry && entry.count >= 5 && entry.until > Date.now()) {
+  if (loginLimit.blocked(req.ip)) {
     return res.status(429).json({ error: 'Zu viele Versuche. Bitte in ein paar Minuten erneut probieren.' });
   }
   if (!safeEqual(String(req.body?.password ?? ''), config.adminPassword)) {
-    const count = (entry && entry.until > Date.now() ? entry.count : 0) + 1;
-    failedLogins.set(ip, { count, until: Date.now() + 10 * 60 * 1000 });
+    loginLimit.fail(req.ip);
     return res.status(401).json({ error: 'Falsches Passwort.' });
   }
-  failedLogins.delete(ip);
+  loginLimit.reset(req.ip);
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: 'Session-Fehler' });
     req.session.admin = true;
@@ -566,13 +580,15 @@ app.use('/api', admin);
 
 // Fehler aus den Routen als JSON zurückgeben
 // eslint-disable-next-line no-unused-vars
-app.use('/api', (err, req, res, next) => {
+function apiError(err, req, res, next) {
   if (err instanceof UserError) return res.status(err.status).json({ error: err.message });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Datei zu groß (max. 100 MB)' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Ungültige Anfrage' });
   console.error(err);
   res.status(500).json({ error: err.message || 'Interner Fehler' });
-});
+}
+app.use('/api', apiError);
+internal.use(apiError);
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 // Sprache aus der Installation, muss vor den übrigen Skripten da sein
@@ -639,6 +655,7 @@ if (!STANDALONE && !store.get('lobby')) {
 }
 
 app.listen(config.port, () => console.log(`Dashboard läuft auf Port ${config.port}`));
+internal.listen(config.internalPort);
 
 // Lobby bzw. Einzelserver starten, veraltete Container aktualisieren und nicht fertig eingerichtete Server weiter einrichten
 (async () => {
@@ -656,10 +673,8 @@ app.listen(config.port, () => console.log(`Dashboard läuft auf Port ${config.po
 // LuckPerms auch auf dem Proxy installieren (für Proxy-Befehle und Rechte)
 if (!STANDALONE) (async () => {
   try {
-    const dir = path.join(config.dataDir, 'velocity', 'plugins');
-    const installed = await modrinth.ensurePlugin(dir, modrinth.LUCKPERMS_PROJECT, ['velocity'], 'LuckPerms');
+    const installed = await modrinth.ensurePlugin(path.join(config.dataDir, 'velocity'), modrinth.LUCKPERMS_PROJECT, ['velocity'], 'LuckPerms');
     if (installed) {
-      await chown(installed, MC_UID, MC_UID).catch(() => {});
       console.log('LuckPerms für Velocity installiert, starte Proxy neu ...');
       await mc.proxyRestart();
     }
